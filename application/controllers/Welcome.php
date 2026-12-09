@@ -3,623 +3,792 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Welcome extends CI_Controller {
 
-public function __construct()
-        {
-           parent::__construct();
-           $this->load->library("pagination");
-           $this->load->library('cart');
-        }
+	private $payment_methods = array(
+		'cod'    => 'Cash on delivery',
+		'bank'   => 'Direct bank transfer',
+		'cheque' => 'Cheque payment',
+	);
 
-	// Target of $route['404_override'] in config/routes.php
-	public function error()
+	public function __construct()
 	{
-		$this->output->set_status_header(404);
-		$data['cartItems'] = $this->cart->contents();
-		if(isset($this->session->userdata['id'])){
-			$data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
-			$data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
-		}
-		$this->load->template('welcome/error_404',$data);
+		parent::__construct();
+		// Allow product names with commas, quotes, brackets, etc. in the cart
+		$this->cart->product_name_safe = FALSE;
+		$this->load->vars($this->_layout_data());
 	}
+
+	/* ================================================================== *
+	 * Pages
+	 * ================================================================== */
 
 	public function index()
 	{
-    // print_r($this->session->userdata);exit();
-		$data['cartItems'] = $this->cart->contents();
-		$data['brands'] = $this->db->where('is_active',1)->order_by('id','desc')->get('brands')->result();
-		$data['products'] = $this->db->where('is_active',1)->order_by('id','desc')->get('products')->result();
-		$data['featured_products'] = $this->db->where('is_active',1)->where('featured_pdt','yes')->order_by('id','desc')->get('products')->result();
-		$data['special_offer_products'] = $this->db->where('is_active',1)->where('spl_offer_pdt','yes')->order_by('id','desc')->get('products')->result();
-		$data['top_products'] = $this->db->where('is_active',1)->where('top_pdt','yes')->order_by('id','desc')->get('products')->result();
-		$data['best_selling'] = $this->db->where('is_active',1)->where('best_selling_pdt','yes')->order_by('id','desc')->get('products')->result();
-		$data['product_details'] = $this->db->select('brands.*,products.*')->from('products')->join('brands', 'brands.id = products.brand_id')->where('products.is_active',1)->get()->result();
-		$data['recently_added'] = $this->db->select('brands.*,products.*')->from('products')->join('brands', 'brands.id = products.brand_id')->where('products.is_active',1)->order_by('products.id','desc')->limit(20)->get()->result();
-		$data['top_twenty_products'] = $this->db->select('brands.*,products.*')->from('products')->join('brands', 'brands.id = products.brand_id')->where('top_twenty_pdt','yes')->where('products.is_active',1)->order_by('products.id','desc')->limit(20)->get()->result();
-    if(isset($this->session->userdata['id'])){
-        $data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
-        $data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
-      }
-		$this->load->template('welcome/home',$data);
+		$base = function () {
+			return $this->db->select('brands.brand_name, products.*')
+			                ->from('products')
+			                ->join('brands', 'brands.id = products.brand_id', 'left')
+			                ->where('products.is_active', 1);
+		};
+
+		$data['products']               = $this->db->where('is_active', 1)->order_by('id', 'desc')->get('products')->result();
+		$data['top_products']           = $base()->where('top_pdt', 'yes')->order_by('products.id', 'desc')->get()->result();
+		$data['featured_products']      = $base()->where('featured_pdt', 'yes')->order_by('products.id', 'desc')->get()->result();
+		$data['special_offer_products'] = $base()->where('spl_offer_pdt', 'yes')->order_by('products.id', 'desc')->get()->result();
+		$data['best_selling']           = $base()->where('best_selling_pdt', 'yes')->order_by('products.id', 'desc')->get()->result();
+		$data['top_twenty_products']    = $base()->where('top_twenty_pdt', 'yes')->order_by('products.id', 'desc')->limit(20)->get()->result();
+		$data['recently_added']         = $base()->order_by('products.id', 'desc')->limit(20)->get()->result();
+		$data['product_details']        = $data['recently_added'];
+
+		$this->load->template('welcome/home', $data);
 	}
+
 	public function shop()
 	{
-    if(isset($this->session->userdata['id'])){
-        $data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
-        $data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
-      }
-    $data['cartItems'] = $this->cart->contents();
-    $data['brands'] = $this->db->where('is_active',1)->order_by('id','desc')->get('brands')->result();
-    $data['products'] = $this->db->where('is_active',1)->order_by('id','desc')->get('products')->result();
-		$data['product_details'] = $this->db->select('brands.*,products.*')->from('products')->join('brands', 'brands.id = products.brand_id')->where('products.is_active',1)->order_by('products.id','desc')->get()->result();
-    $data['filter_by_brand'] = $this->db->distinct()->select('brand')->from('products')->where('is_active',1)->get()->result();
-    $data['recently_added'] = $this->db->select('brands.*,products.*')->from('products')->join('brands', 'brands.id = products.brand_id')->where('products.is_active',1)->order_by('products.id','desc')->limit(20)->get()->result();
-		$this->load->template('welcome/shop',$data);
+		$this->load->model('search_product_model');
+
+		$data['product_details'] = $this->db->select('brands.brand_name, products.*')
+		                                    ->from('products')
+		                                    ->join('brands', 'brands.id = products.brand_id', 'left')
+		                                    ->where('products.is_active', 1)->where('products.spl_offer_pdt', 'yes')
+		                                    ->order_by('products.id', 'desc')->get()->result();
+		$data['filter_by_brand'] = $this->search_product_model->facet('brand');
+		$data['filter_by_color'] = $this->search_product_model->facet('pdt_color');
+		$data['recently_added']  = $this->db->where('is_active', 1)->order_by('id', 'desc')->limit(5)->get('products')->result();
+		$data['initial']         = array(
+			'q'     => (string) $this->input->get('q'),
+			'brand' => (string) $this->input->get('brand'),
+			'color' => (string) $this->input->get('color'),
+			'sort'  => (string) $this->input->get('sort'),
+		);
+
+		$data['body_class'] = 'left-sidebar';
+		$data['page_title'] = $data['initial']['brand'] !== '' ? $data['initial']['brand'] : 'Shop';
+		$this->load->template('welcome/shop', $data);
 	}
-	public function single_product($pdt_id = null)
+
+	/** AJAX: product grid for the shop page. */
+	public function fetch()
 	{
-    if(isset($this->session->userdata['id'])){
-        $data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
-         $data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
-      }
-    $data['cartItems'] = $this->cart->contents();
-    $data['brands'] = $this->db->where('is_active',1)->order_by('id','desc')->get('brands')->result();
-    $data['products'] = $this->db->where('is_active',1)->order_by('id','desc')->get('products')->result();
-		$data['cartItems'] = $this->cart->contents();
-		$data['single_product'] = $this->db->select('brands.*,products.*')->from('products')->join('brands', 'brands.id = products.brand_id')->where('products.is_active',1)->where('products.id',$pdt_id)->get()->row();
-		$data['multiple_images'] = $this->db->select('multi_image.*,products.*')->from('multi_image')->join('products', 'products.id = multi_image.pdt_id','products.brand_id=multi_image.brand_id')->where('products.id',$pdt_id)->where('products.is_active',1)->order_by('multi_image.id','desc')->get()->result();
-		$data['product_color'] = $this->db->where('pdt_id',$pdt_id)->get('multi_image')->row();
-    $data['related_pdts'] = $this->db->select('brands.*,products.*')->from('products')->join('brands', 'brands.id = products.brand_id')->where('products.is_active',1)->where('products.id !=',$pdt_id)->limit(5)->get()->result();
-		$this->load->template('welcome/single_product',$data);
+		$this->load->model('search_product_model');
+		$filters = array(
+			'q'     => trim((string) ($this->input->post('q') ?: $this->input->post('query'))),
+			'brand' => trim((string) $this->input->post('brand')),
+			'color' => trim((string) $this->input->post('color')),
+			'sort'  => (string) $this->input->post('sort'),
+		);
+		$products = $this->search_product_model->products($filters);
+		$this->load->view('elements/product_grid', array('products' => $products, 'columns' => 3));
 	}
+
+	public function single_product($pdt_id = NULL)
+	{
+		$product = $this->db->select('brands.brand_name, products.*')
+		                    ->from('products')
+		                    ->join('brands', 'brands.id = products.brand_id', 'left')
+		                    ->where('products.is_active', 1)
+		                    ->where('products.id', (int) $pdt_id)
+		                    ->get()->row();
+		if ( ! $product)
+		{
+			return $this->error();
+		}
+
+		$images = $this->db->where('pdt_id', $product->id)->order_by('id', 'asc')->get('multi_image')->result();
+		$colors = array();
+		if ($product->pdt_color) $colors[] = $product->pdt_color;
+		foreach ($images as $img)
+		{
+			if ($img->pdt_color && ! in_array($img->pdt_color, $colors, TRUE)) $colors[] = $img->pdt_color;
+		}
+
+		$data['single_product']  = $product;
+		$data['multiple_images'] = $images;
+		$data['colors']          = $colors;
+		$data['related_pdts']    = $this->db->select('brands.brand_name, products.*')
+		                                    ->from('products')
+		                                    ->join('brands', 'brands.id = products.brand_id', 'left')
+		                                    ->where('products.is_active', 1)
+		                                    ->where('products.id !=', $product->id)
+		                                    ->order_by('products.brand_id = '.(int) $product->brand_id, 'DESC', FALSE)
+		                                    ->order_by('products.id', 'DESC')
+		                                    ->limit(5)->get()->result();
+
+		$data['body_class'] = 'single-product full-width extended';
+		$data['page_title'] = $product->pdt_name;
+		$this->load->template('welcome/single_product', $data);
+	}
+
+	public function search_products()
+	{
+		$this->load->model('search_product_model');
+
+		$keyword  = trim((string) $this->input->get('keyword'));
+		$brand_id = (int) $this->input->get('product_cat');
+		$brand    = $brand_id ? $this->db->where('id', $brand_id)->get('brands')->row() : NULL;
+
+		$data['keyword']  = $keyword;
+		$data['category'] = $brand;
+		$data['products'] = $this->search_product_model->products(array(
+			'q'        => $keyword,
+			'brand_id' => $brand ? $brand->id : NULL,
+		));
+
+		$this->load->template('welcome/search_products', $data);
+	}
+
+	public function get_products_api()
+	{
+		$rows = $this->db->select('id, brand_id, pdt_sku, pdt_name, pdt_specification, old_pdt_cost, new_pdt_cost, pdt_color, pdt_stk, pdt_image')
+		                 ->where('is_active', 1)->get('products')->result();
+		$this->_json($rows);
+	}
+
+	public function error()
+	{
+		$this->output->set_status_header(404);
+		$this->load->template('welcome/error_404');
+	}
+
+	/* ================================================================== *
+	 * Cart & checkout
+	 * ================================================================== */
+
 	public function addToCart()
 	{
-		$data = array( 'id' => $_POST['product_id'],
-			            'qty' => $_POST['quantity'],
-			            'price' => $_POST['product_price'],
-			            'name' => $_POST['product_name'],
-			            'image' => $_POST['product_image'],
+		$product = $this->_active_product($this->input->post('product_id'));
+		$qty     = max(1, (int) ($this->input->post('quantity') ?: 1));
 
-		               );
-		      $this->cart->insert($data);
-          
-		         redirect('welcome/cart');
+		if ( ! $product)
+		{
+			return $this->_respond(FALSE, 'This product is no longer available.', 'welcome/cart');
+		}
 
+		$result = $this->_add_to_cart($product, $qty);
+		return $this->_respond($result === TRUE, $result === TRUE ? '"'.$product->pdt_name.'" added to your cart.' : $result, 'welcome/cart', array(
+			'cart_count' => $this->cart->total_items(),
+			'cart_total' => $this->cart->total(),
+		));
 	}
-  public function addToCart_wishItems($id)
-  {
-    $data = $this->db->where('pdt_id',$id)->get('wishlist')->row();
-        $items = array('id' => $data->pdt_id,
-                        'qty' =>$data->pdt_qty,
-                         'price' =>$data->pdt_cost,
-                         'name' =>$data->pdt_name,
-                          'image' =>$data->pdt_image);
-         if ($this->cart->insert($items)) {
-               $update = array('is_active' => 0);
-             $this->db->where('pdt_id',$id)->update('wishlist',$update);
-                redirect('welcome/wishlist');
-               }
 
-  }
+	public function addToCart_wishItems($pdt_id)
+	{
+		$user_id = $this->_require_login();
+		$product = $this->_active_product($pdt_id);
+
+		if ( ! $product)
+		{
+			$this->_flash('danger', 'This product is no longer available.');
+			redirect('welcome/wishlist');
+		}
+
+		$result = $this->_add_to_cart($product, 1);
+		if ($result === TRUE)
+		{
+			$this->db->where('user_id', $user_id)->where('pdt_id', $product->id)->update('wishlist', array('is_active' => 0, 'updated_at' => date('Y-m-d H:i:s')));
+			$this->_flash('success', '"'.$product->pdt_name.'" moved to your cart.');
+		}
+		else
+		{
+			$this->_flash('danger', $result);
+		}
+		redirect('welcome/wishlist');
+	}
+
 	public function cart()
 	{
-
-		$data['cartItems'] = $this->cart->contents();
-
-
-    if (isset($this->session->userdata['id'])) 
-    {
-      $data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
-      $data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
-
-        $this->load->template('welcome/cart',$data);
-    }
-    $this->load->template('welcome/cart',$data);
-
-
+		$this->_refresh_cart();
+		$this->load->template('welcome/cart', array(
+			'cartItems' => $this->cart->contents(),
+			'shipping'  => $this->_shipping_fee(),
+		));
 	}
-	public function removeCartItem($rowId)
+
+	public function removeCartItem($rowid = NULL)
 	{
-
-		$this->cart->remove($rowId);
+		if ($rowid && $this->cart->get_item($rowid))
+		{
+			$this->cart->remove($rowid);
+		}
+		if ($this->input->is_ajax_request())
+		{
+			return $this->_json(array('ok' => TRUE, 'cart_count' => $this->cart->total_items(), 'cart_total' => $this->cart->total()));
+		}
 		redirect('welcome/cart');
-
 	}
 
+	/** Cart form submit: update quantities, then continue to checkout (or back to cart). */
 	public function order()
 	{
-               //echo '<pre>'; print_r($this->input->post()); exit();
-
-		   if($this->input->server('REQUEST_METHOD') == 'POST'){
-
-		   	if(!empty($this->input->post()) && count(($this->input->post())) > 0){
-                $ordercount = count($this->input->post('id'));
-                for($i = 0; $i < $ordercount; $i++){ 
-                    $rowid  = $this->input->post('rowid')[$i];
-                    $pdt_id  = $this->input->post('id')[$i];
-                    $pdt_qty  = $this->input->post('pdt_qty')[$i]; 
-                    $pdt_name  = $this->input->post('name')[$i]; 
-                    $pdt_image  = $this->input->post('image')[$i];
-                    $subtotal  = $this->input->post('subtotal')[$i]; 
-
-                        $uploadData['rowid'] = $rowid;
-                        $uploadData['id'] = $pdt_id;
-                        $uploadData['qty'] = $pdt_qty;
-                        $uploadData['name'] = $pdt_name;
-                        $uploadData['image'] = $pdt_image;
-                        $uploadData['subtotal'] = $subtotal;
-
-                        $this->cart->update($uploadData);
-
-                }
-
-
-                redirect('welcome/checkout');
-
-
-		   	}
-
-          }
-
-        }
-   public function checkout()
-        {
-              //echo '<pre>'; print_r($this->input->post()); exit();
-		   if($this->input->server('REQUEST_METHOD') == 'POST'){
-
-		   	if(!empty($this->input->post()) && count(($this->input->post())) > 0){
-                $ordercount = count($this->input->post());
-                for ($i=0; $i <$ordercount ; $i++) { 
-                        $orderData['name'] = implode (",", $this->input->post('name'));
-                        $orderData['qty'] = implode (",", $this->input->post('qty'));
-                        $orderData['image'] = implode (",", $this->input->post('image'));
-                        $orderData['pdt_id'] = implode (",", $this->input->post('pdt_id'));
-                        $orderData['price'] = implode (",", $this->input->post('price'));
-                        $orderData['subtotal'] = implode (",", $this->input->post('subtotal'));
-
-                }
-                        $orderData['email'] = $this->input->post('billing_email');
-                        $orderData['phone'] = $this->input->post('billing_phone');
-                        $orderData['amount_payable'] = $this->input->post('total');
-                        $orderData['payment_method'] = $this->input->post('payment_method');
-                        $orderData['note'] = $this->input->post('note');
-
-            }
-                $data = array(
-                	           'first_name' => $this->input->post('billing_first_name'),
-                	           'last_name' => $this->input->post('billing_last_name'),
-                	           'email' => $this->input->post('billing_email'),
-                	           'phone' => $this->input->post('billing_phone'),
-                	           'addressline1' => $this->input->post('billing_address_1'),
-                	           'addressline2' =>$this->input->post('billing_address_2'),
-                	           'city' =>$this->input->post('billing_city'),
-                	           'state' =>$this->input->post('billing_state'),
-                	           'zipcode' =>$this->input->post('billing_postcode'),
-                	           'created_at' =>date('Y-m-d'));
-                // echo '<pre>'; print_r($data);exit;
-
-                         $this->db->insert('customers',$data);
-                           $this->complete_order($orderData);
-                         redirect('welcome/complete_order');
-            }
-
-            $data ['orders'] = $this->cart->contents();
-
-		$this->load->template('welcome/checkout',$data);
-
-        }
- public function complete_order($orderData=null)
-        {
-        	$data = $orderData;
-        	if (!empty($orderData) && $orderData['payment_method'] != 'stripe') {
-        		$insertData['order_id'] = 'OM'.date("ymdhms").'MSW'.str_shuffle($orderData['phone'])	;
-        		$insertData['name'] = $orderData['name'];
-        		$insertData['qty'] = $orderData['qty'];
-        		$insertData['image'] = $orderData['image'];
-        		$insertData['pdt_id'] = $orderData['pdt_id'];
-        		$insertData['price'] = $orderData['price'];
-        		$insertData['subtotal'] = $orderData['subtotal'];
-        		$insertData['email'] = $orderData['email'];
-        		$insertData['phone'] = $orderData['phone'];
-        		$insertData['amount_payable'] = $orderData['amount_payable'];
-        		$insertData['payment_mode'] = $orderData['payment_method'];
-        		$insertData['note'] = $orderData['note'];
-        		$insertData['payment_status'] = 'pending';
-        		$insertData['created_at'] = date('Y-m-d h:i:s');
-        		$this->db->insert('orders',$insertData);
-        		$this->cart->destroy();
-                redirect('welcome/track_order/'.base64_encode($insertData['order_id']));
-
-        		
-        	}
-
-
-        }
-public function track_order($order_id=null)
-
-        {
-        	if(!empty($order_id) || !empty($_GET)){
-
-              $order_id = !empty($order_id) ? base64_decode($order_id) : $_GET['orderid'];
-              $order_data['orders'] = $this->db->where('order_id',$order_id)->get('orders')->row();
-              $order_data['customers'] = $this->db->where('email',$order_data['orders']->email)->get('customers')->row();
-              // echo '<pre>'; print_r($order_data); exit;
-
-
-                require_once('assets/phpmailer/class.phpmailer.php');
-   $my_path =  asset_url().'images/products/'.$order_data['orders']->image;
-
-   $message = '<div>Hello,'.$order_data['customers']->first_name.''.$order_data['customers']->last_name.'<br>Thank You For Your Order !<br>Product:'.$order_data['orders']->name.'<br> Order Id:'.$order_data['orders']->order_id.'<br>Email :'.$order_data['orders']->email.'<br>Contact Number:'.$order_data['orders']->phone.'<br>Full Address:'.$order_data['customers']->addressline1.','.$order_data['customers']->addressline2.','.$order_data['customers']->zipcode.'<br> City:'.$order_data['customers']->city.'<br> State:'.$order_data['customers']->state.'<br>Total Amount:'.$order_data['orders']->amount_payable.'<br>Payment Mode:'.$order_data['orders']->payment_mode.'<br> Order Status:'.$order_data['orders']->payment_status.'</div>';
-   
-   
-    
-   $mail = new PHPMailer;
-   
-   //$mail->SMTPDebug = 4;                               // Enable verbose debug output
-   
-   $mail->isSMTP();                                      // Set mailer to use SMTP
-   $mail->Host = 'smtp.gmail.com';  // Specify main and backup SMTP servers
-   $mail->SMTPAuth = true;                               // Enable SMTP authentication
-   $mail->Username = 'softwalasonu@gmail.com';                 // SMTP username
-   $mail->Password = 'softwalasonu@1411';                           // SMTP password
-   $mail->SMTPSecure = 'tls';                            // Enable TLS encryption, `ssl` also accepted
-   $mail->Port = 587;                                    // TCP port to connect to
-   
-   $mail->setFrom('softwalasonu@gmail.com','OutlookMobiles');
-   $mail->addAddress($order_data['orders']->email);     // Add a recipient
-   $mail->addReplyTo('softwalasonu@gmail.com');
-   // $mail->addCC('cc@example.com');
-   // $mail->addBCC('bcc@example.com');
-   
-   // $mail->addAttachment('newsletter/'.$row[1]);         // Add attachments
-  // foreach ($cid as $key => $id) {
-      //$cart_details = $this->db->where('id',$id)->where('is_deleted',1)->get('cart')->row();
-      //$product_details = $this->db->where('id',$cart_details->pdt_id)->where('is_active',1)->get('products')->row();
-    // $mail->addAttachment( $my_path); 
-   $mail->isHTML(true);                                  // Set email format to HTML
-   
-   $mail->Subject = 'You Orders';
-   $mail->Body    = $message;
-   // $mail->AltBody = 'This is the body in plain text for non-HTML mail clients';
-   
-   if(!$mail->send()) {
-      echo 'Message could not be sent.';
-   // echo 'Mailer Error: ' . $mail->ErrorInfo;
-   }
-    // }
-
-        	   $this->load->template('welcome/track_order',$order_data);
-
-              
-          }else{
-          $this->load->template('welcome/track_order');
-      }
-
-   }
-   public function search_products()
-
-   {
-    if(isset($this->session->userdata['id'])){
-        $data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
-         $data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
-        
-      }
-    $data['cartItems'] = $this->cart->contents();
-    $data['brands'] = $this->db->where('is_active',1)->order_by('id','desc')->get('brands')->result();
-    $data['products'] = $this->db->where('is_active',1)->order_by('id','desc')->get('products')->result();
-
-    //echo '<pre>'; print_r ($this->input->get());
-
-       if(isset($_GET['product_cat']) && empty($_GET['keyword'])){
-        $data['products'] = $this->db->select('brands.*,products.*')->from('products')->join('brands', 'brands.id = products.brand_id')->where('brands.id',$_GET['product_cat'])->where('products.is_active',1)->order_by('products.id','desc')->get()->result();
-
-        $this->load->template('welcome/search_products',$data);
-
-        }
-        else if(isset($_GET['keyword'])){
-        $data['products'] = $this->db->select('brands.*,products.*')->from('products')->join('brands', 'brands.id = products.brand_id')->like('products.pdt_name',$_GET['keyword'])->where('products.is_active',1)->order_by('products.id','desc')->get()->result();
-
-        $this->load->template('welcome/search_products',$data);
-
-
-        }
-   
-   }
-   public function get_products_api()
-   {
-    $data = $this->db->query('select products.id,products.brand_id,products.pdt_sku,products.pdt_name,products.pdt_specification,products.old_pdt_cost,products.new_pdt_cost,products.pdt_color,products.pdt_stk,products.pdt_image from products');
-      echo json_encode($data->result());
-    
-   }
-   public function signUp()
-   {
-    $data['cartItems'] = $this->cart->contents();
-
-     if (isset($_POST['submit']) && $this->input->server('REQUEST_METHOD') == 'POST'){
-            $data = array('first_name' =>$this->input->post('first_name'),
-                          'last_name' =>$this->input->post('last_name'),
-                          'email_id' =>$this->input->post('email'),
-                          'password' =>$this->input->post('password'),
-                          'created_at' =>date('Y-m-d H:i:s'));
-
-                               if($this->db->insert('users',$data)){
-                                $userdata=array(
-                                  'id'=>$this->db->insert_id(),
-                                  'email'=>$data['email_id'],
-                                  'first_name'=>$data['first_name'],
-                                  'last_name'=>$data['last_name'],
-                                   'authenticate'=>TRUE);
-                                  $this->session->set_userdata($userdata);
-                              }
-                redirect('welcome/index');
-               }
-      
-        $this->load->template('welcome/signUp');
-   }
-   public function signIn()
-    {
-    $data['cartItems'] = $this->cart->contents();
-
-   
-       if ($this->input->server('REQUEST_METHOD') == 'POST'){
-            $email=$this->input->post('email');
-            $password=$this->input->post('password');
-
-             $this->db->where('email_id',$email);
-           $this->db->where('password',$password);
-               $query=$this->db->get('users')->row();
-
-            if ($query) {
-                $userdata=array(
-                                 'id'=>$query->id,
-                                 'email'=>$query->email_id,
-                                 'first_name'=>$query->first_name,
-                                 'last_name'=>$query->last_name,
-                                  'authenticate'=>TRUE);
-                $this->session->set_userdata($userdata);
-                      redirect('welcome/index');
-            }
-
-        }
-      
-
-        $this->load->template('welcome/signIn');
-
-
-    }
-     public function user_account()
-    {
-    $data['cartItems'] = $this->cart->contents();
-
-     //echo '<pre>'; print_r($this->session->userdata['id']);die;
-
-     if(isset($this->session->userdata['id'])){
-       $data['user']=$this->db->where('id',$this->session->userdata['id'])->get('users')->row();
-        $data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
-      $data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
-
-       if(isset($_POST['submit']) && $this->input->server('REQUEST_METHOD') == 'POST'){
-
-               $query = array('first_name' =>$this->input->post('first_name'),
-                                'last_name' =>$this->input->post('last_name'),
-                                'email_id' =>$this->input->post('email'),
-                                'password' =>$this->input->post('password'),
-                                'created_at' =>date('Y-m-d H:i:s'));
-                   
-                  $this->db->where('id',$this->session->userdata['id'])->update('users',$query);
-    
-
-                           redirect('welcome/user_account');
-       }
-
-        $this->load->template('welcome/user_account',$data);
-    }
- 
-      else
-      {
-          redirect('welcome/signIn');
-      }
-
-    }
-    public function user_logout()
-    {
-      $this->session->sess_destroy();
-      redirect('welcome/index');
-
-    }
-   public function addWishlist()
-   {
-    if (isset($this->session->userdata['id']) && $this->input->server('REQUEST_METHOD') == 'POST') {
-      $data = array('user_id' => $this->session->userdata['id'], 
-                  'pdt_id' => $_POST['product_id'],
-                  'pdt_qty' => $_POST['quantity'],
-                  'pdt_cost' => $_POST['product_price'],
-                  'pdt_name' => $_POST['product_name'],
-                  'pdt_image' => $_POST['product_image'],
-                  'created_at' => date('Y-m-d H:i:s'));
-
-                   $this->db->insert('wishlist',$data);
-                  
-    }
-    else
-    {
-      redirect('welcome/signIn');
-    }
-
-   }
-   public function wishlist()
-   {
-    $data['cartItems'] = $this->cart->contents();
-
-    if (isset($this->session->userdata['id'])) {
-
-      $data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
-      $data['user'] = $this->db->where('id',$this->session->userdata['id'])->where('is_active',1)->get('users')->row();
-      $data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
-         $this->load->template('welcome/wishlist',$data);
-    }
-    else
-    {
-    redirect('welcome/signIn');
-     }
-      
-   }
-   public function remove_wishlist($pdt_id)
-   {
-    $data = array('is_active' => 0);
-
-     $this->db->where('pdt_id',$pdt_id)->update('wishlist',$data);
-      redirect('welcome/wishlist');
-   }
-   public function compare()
-   {
-    $data['cartItems'] = $this->cart->contents();
-
-    if (isset($this->session->userdata['id']) && $this->input->server('REQUEST_METHOD') == 'POST') {
-      $data = array('user_id' => $this->session->userdata['id'], 
-                  'pdt_id' => $_POST['product_id'],
-                  'pdt_qty' => $_POST['quantity'],
-                  'pdt_cost' => $_POST['product_price'],
-                  'pdt_name' => $_POST['product_name'],
-                  'pdt_image' => $_POST['product_image'],
-                  'pdt_specification' => $_POST['product_specification'],
-                  'created_at' => date('Y-m-d H:i:s'));
-
-                   $this->db->insert('compare',$data);
-                           return $data;
-
-                  
-    }
-    if (isset($this->session->userdata['id'])) 
-    {
-      $data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
-      $data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
-
-        $this->load->template('welcome/compare',$data);
-    }
-         else
-    {
-      redirect('welcome/signIn');
-    }
-
-   }
-   public function remove_compare($pdt_id)
-   {
-    $data = array('is_active' => 0);
-
-     $this->db->where('pdt_id',$pdt_id)->update('compare',$data);
-      redirect('welcome/compare');
-   }
-   public function fetch()
-   {
-     $output = '';
-     $query = '';
-     $this->load->model('search_product_model');
-     if($this->input->post('query'))
-     {
-       $query = $this->input->post('query');
-     }
-     $data = $this->search_product_model->fetch_data($query);
-    //  echo '<pre>'; print_r($data->result()); exit();
-     $output .='<ul class="products columns-3">
-                
-               ';
-               if($data->num_rows() >0)
-               {
-                 foreach($data->result() as $row)
-                 {
-                   $output .='
-                                    
-                                        <li class="product">
-                                            <div class="product-outer">
-                                                <div class="product-inner">
-                                                    <span class="loop-product-categories"><a href="#" rel="tag">'.$row->brand.'</a></span>
-                                                    <a href=" '.base_url().'welcome/single_product/'.$row->id.'">
-                                                        <h3>'.$row->pdt_name.'</h3>
-                                                        <div class="product-thumbnail">
-
-                                                            <img data-echo="'.asset_url().'images/products/'.$row->pdt_image.'" src="'.asset_url().'images/products/'.$row->pdt_image.'" alt="">
-
-                                                        </div>
-                                                    </a>
-
-                                                    <div class="price-add-to-cart">
-                                                        <span class="price">
-                                                            <span class="electro-price">
-                                                            <ins><span class="amount">₹'.$row->new_pdt_cost.'</span></ins>
-                                                             <del><span class="amount">₹'.$row->old_pdt_cost.'</span></del>
-                                                             </span>
-                                                             </span>
-                                                        <a rel="nofollow" href="JavaScript:Void(0);" id="add_to_cart_item" class="button add_to_cart_button" data-productid="'.$row->id.'" data-productname="'.$row->pdt_name.'" data-price="'.$row->new_pdt_cost.'" data-image="'.$row->pdt_image.'">Add to cart</a>
-                                                    </div>
-
-                                                    <div class="hover-area">
-                                                        <div class="action-buttons">
-                                                            <a href="JavaScript:Void(0);" rel="nofollow" class="add_to_wishlist" data-productidwish="'.$row->id.'" data-productnamewish="'.$row->pdt_name.'" data-productpricewish="'.$row->new_pdt_cost.'" data-productimagewish="'.$row->pdt_image.'" > Wishlist</a>
-                                                             <a href="JavaScript:Void(0);" rel="nofollow" class="add_to_compare add-to-compare-link" data-productidcompare="'.$row->id.'" data-productnamecompare="'.$row->pdt_name.'" data-productpricecompare="'.$row->new_pdt_cost.'" data-productimagecompare="'.$row->pdt_image.'" data-productspecificationcompare="'.$row->pdt_specification.'" >Compare</a>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </li>
-
-
-                                  
-                             ';
-                 }
-               }
-               $output .='  </ul>
-                              ';
-               echo $output;
-
-   }
-   public function filter_products()
-   {
-    $this->load->model('search_product_model');
-    $data['brands'] = $this->search_product_model->fetch_filter_type('brand');
-    $data['colors'] = $this->search_product_model->fetch_filter_type('pdt_color');
-    $this->load->template('welcome/filter_products',$data);
-   }
-   public function fetch_products()
-   {
-      $this->load->model('search_product_model');
-      $minimum_price = $this->input->post('minimum_price');
-      $maximum_price = $this->input->post('maximum_price');
-      $brand = $this->input->post('brand');
-      $color = $this->input->post('color');
-      $config = array();
-      $config['base_url'] = '#';
-      $config['total_rows'] = $this->search_product_model->count_all($minimum_price,$maximum_price,$brand,$color);
-      $config['per_page'] = 8;
-      $config['uri_segment'] = 3;
-      $config['use_page_numbers'] = TRUE;
-      $config['full_tag_open'] = '<ul class="pagination">';
-      $config['full_tag_close'] = '</ul>';
-      $config['first_tag_open'] = '<li>';
-      $config['first_tag_close'] = '</li>';
-      $config['last_tag_open'] = '<li>';
-      $config['last_tag_close'] = '</li>';
-      $config['next_link'] = '&gt;';
-      $config['next_tag_open'] = '<li>';
-      $config['next_tag_close'] = '</li>';
-      $config['prev_link'] = '&lt;';
-      $config['prev_tag_open'] = '<li>';
-      $config['prev_tag_close'] = '</li>';
-      $config['cur_tag_open'] = "<li class='active'><a href='#'>";
-      $config['cur_tag_close'] = '</a></li>';
-      $config['num_tag_open'] = '<li>';
-      $config['num_tag_close'] = '</li>';
-      $config['num_links'] = 3;
-      $this->pagination->initialize($config);
-      $page = $this->uri->segment(3);
-      $start = ($page - 1) * $config['per_page'];
-      $output = array(
-        'pagination_link' => $this->pagination->create_links(),
-         'product_list' => $this->search_product_model->fetch_product_data($config["per_page"],$start,$minimum_price,$maximum_price,$brand,$color)
-      );
-      echo json_encode($output);
-
-   }
-
+		if ($this->input->method() === 'post')
+		{
+			$rowids = (array) $this->input->post('rowid');
+			$qtys   = (array) $this->input->post('pdt_qty');
+			$capped = FALSE;
+
+			foreach ($rowids as $i => $rowid)
+			{
+				$item = $this->cart->get_item($rowid);
+				if ( ! $item) continue;
+
+				$qty     = isset($qtys[$i]) ? max(0, (int) $qtys[$i]) : $item['qty'];
+				$product = $this->_active_product($item['id']);
+				$stock   = $product ? (int) $product->pdt_stk : 0;
+				if ($qty > $stock) { $qty = $stock; $capped = TRUE; }
+
+				$this->cart->update(array('rowid' => $rowid, 'qty' => $qty));
+			}
+
+			if ($capped) $this->_flash('warning', 'Some quantities were reduced to the available stock.');
+
+			if ($this->input->post('update_cart') !== NULL || $capped)
+			{
+				if ( ! $capped) $this->_flash('success', 'Cart updated.');
+				redirect('welcome/cart');
+			}
+		}
+		redirect('welcome/checkout');
+	}
+
+	public function checkout()
+	{
+		$this->_refresh_cart();
+		if ( ! $this->cart->total_items())
+		{
+			$this->_flash('warning', 'Your cart is empty.');
+			redirect('welcome/cart');
+		}
+
+		if ($this->input->method() === 'post')
+		{
+			$this->load->library('form_validation');
+			$this->form_validation->set_error_delimiters('<li>', '</li>');
+			$this->form_validation->set_rules('billing_first_name', 'First name', 'trim|required|max_length[100]');
+			$this->form_validation->set_rules('billing_last_name', 'Last name', 'trim|required|max_length[100]');
+			$this->form_validation->set_rules('billing_email', 'Email', 'trim|required|valid_email');
+			$this->form_validation->set_rules('billing_phone', 'Phone', 'trim|required|regex_match[/^[0-9 +()\-]{7,20}$/]', array('regex_match' => 'Please enter a valid phone number.'));
+			$this->form_validation->set_rules('billing_address_1', 'Address', 'trim|required|max_length[255]');
+			$this->form_validation->set_rules('billing_address_2', 'Address line 2', 'trim|max_length[255]');
+			$this->form_validation->set_rules('billing_city', 'Town / City', 'trim|required|max_length[100]');
+			$this->form_validation->set_rules('billing_state', 'State', 'trim|required|max_length[100]');
+			$this->form_validation->set_rules('billing_postcode', 'Postcode', 'trim|required|max_length[20]');
+			$this->form_validation->set_rules('payment_method', 'Payment method', 'required|in_list['.implode(',', array_keys($this->payment_methods)).']');
+			$this->form_validation->set_rules('note', 'Order notes', 'trim|max_length[255]');
+
+			if ($this->form_validation->run())
+			{
+				$this->load->model('order_model');
+				$order_id = $this->order_model->create(
+					array_values($this->cart->contents()),
+					array(
+						'first_name'   => $this->input->post('billing_first_name'),
+						'last_name'    => $this->input->post('billing_last_name'),
+						'email'        => $this->input->post('billing_email'),
+						'phone'        => $this->input->post('billing_phone'),
+						'addressline1' => $this->input->post('billing_address_1'),
+						'addressline2' => (string) $this->input->post('billing_address_2'),
+						'city'         => $this->input->post('billing_city'),
+						'state'        => $this->input->post('billing_state'),
+						'zipcode'      => $this->input->post('billing_postcode'),
+					),
+					$this->input->post('payment_method'),
+					(string) $this->input->post('note'),
+					$this->_shipping_fee()
+				);
+
+				if ($order_id)
+				{
+					$this->cart->destroy();
+					$this->_send_order_email($order_id);
+					$this->session->set_flashdata('order_placed', $order_id);
+					redirect('welcome/track_order?orderid='.rawurlencode($order_id));
+				}
+				$this->load->vars(array('checkout_error' => 'Sorry, we could not place your order. Please try again.'));
+			}
+		}
+
+		// Pre-fill the form for signed-in customers from their last order.
+		$prefill = array();
+		if ($email = $this->session->userdata('email'))
+		{
+			$last = $this->db->where('email', $email)->order_by('id', 'desc')->get('customers')->row();
+			$prefill = array(
+				'billing_first_name' => $this->session->userdata('first_name'),
+				'billing_last_name'  => $this->session->userdata('last_name'),
+				'billing_email'      => $email,
+				'billing_phone'      => $last ? $last->phone : '',
+				'billing_address_1'  => $last ? $last->addressline1 : '',
+				'billing_address_2'  => $last ? $last->addressline2 : '',
+				'billing_city'       => $last ? $last->city : '',
+				'billing_state'      => $last ? $last->state : '',
+				'billing_postcode'   => $last ? $last->zipcode : '',
+			);
+		}
+
+		$this->load->template('welcome/checkout', array(
+			'orders'          => $this->cart->contents(),
+			'shipping'        => $this->_shipping_fee(),
+			'payment_methods' => $this->payment_methods,
+			'prefill'         => $prefill,
+		));
+	}
+
+	/** Kept for old links: orders are now completed by checkout(). */
+	public function complete_order()
+	{
+		redirect('welcome/track_order');
+	}
+
+	public function track_order($code = NULL)
+	{
+		$order_id = '';
+		if ($code !== NULL)
+		{
+			$order_id = (string) base64_decode(strtr($code, '-_', '+/'), TRUE);
+		}
+		elseif ($this->input->get('orderid') !== NULL)
+		{
+			$order_id = trim((string) $this->input->get('orderid'));
+		}
+
+		$data = array('orders' => NULL, 'searched' => $order_id !== '' || $code !== NULL);
+		if ($order_id !== '')
+		{
+			$order = $this->db->where('order_id', $order_id)->get('orders')->row();
+			if ($order)
+			{
+				$this->load->model('order_model');
+				$data['orders']       = $order;
+				$data['items']        = $this->order_model->items($order);
+				$data['customers']    = $this->db->where('email', $order->email)->order_by('id', 'desc')->get('customers')->row();
+				$data['just_placed']  = $this->session->flashdata('order_placed') === $order->order_id;
+				$data['payment_label'] = isset($this->payment_methods[$order->payment_mode]) ? $this->payment_methods[$order->payment_mode] : strtoupper($order->payment_mode);
+			}
+		}
+		$data['searched_id'] = $order_id;
+
+		$this->load->template('welcome/track_order', $data);
+	}
+
+	/* ================================================================== *
+	 * Account
+	 * ================================================================== */
+
+	public function signUp()
+	{
+		if ($this->_user_id()) redirect('welcome/user_account');
+
+		if ($this->input->method() === 'post')
+		{
+			$this->load->library('form_validation');
+			$this->form_validation->set_error_delimiters('<li>', '</li>');
+			$this->form_validation->set_rules('first_name', 'First name', 'trim|required|max_length[100]');
+			$this->form_validation->set_rules('last_name', 'Last name', 'trim|required|max_length[100]');
+			$this->form_validation->set_rules('email', 'Email', 'trim|required|valid_email|is_unique[users.email_id]', array('is_unique' => 'An account with this email already exists. Please sign in.'));
+			$this->form_validation->set_rules('password', 'Password', 'required|min_length[6]');
+
+			if ($this->form_validation->run())
+			{
+				$row = array(
+					'first_name' => $this->input->post('first_name'),
+					'last_name'  => $this->input->post('last_name'),
+					'email_id'   => strtolower($this->input->post('email')),
+					'password'   => password_hash($this->input->post('password'), PASSWORD_DEFAULT),
+					'is_active'  => 1,
+					'created_at' => date('Y-m-d H:i:s'),
+				);
+				$this->db->insert('users', $row);
+				$row['id'] = $this->db->insert_id();
+				$this->_login_user((object) $row);
+				$this->_flash('success', 'Welcome, '.$row['first_name'].'! Your account has been created.');
+				redirect($this->_after_login_url());
+			}
+		}
+		$this->load->template('welcome/signUp');
+	}
+
+	public function signIn()
+	{
+		if ($this->_user_id()) redirect('welcome/user_account');
+
+		$data = array();
+		if ($this->input->method() === 'post')
+		{
+			$email    = strtolower(trim((string) $this->input->post('email')));
+			$password = (string) $this->input->post('password');
+			$user     = $email !== '' ? $this->db->where('email_id', $email)->get('users')->row() : NULL;
+
+			if ($user && $user->is_active !== '0' && $this->_check_password($user, $password))
+			{
+				$this->_login_user($user);
+				redirect($this->_after_login_url());
+			}
+			$data['login_error'] = 'Incorrect email or password.';
+		}
+		$this->load->template('welcome/signIn', $data);
+	}
+
+	public function user_account()
+	{
+		$user_id = $this->_require_login();
+		$user    = $this->db->where('id', $user_id)->get('users')->row();
+		if ( ! $user)
+		{
+			$this->user_logout();
+			return;
+		}
+
+		if ($this->input->method() === 'post')
+		{
+			$this->load->library('form_validation');
+			$this->form_validation->set_error_delimiters('<li>', '</li>');
+			$this->form_validation->set_rules('first_name', 'First name', 'trim|required|max_length[100]');
+			$this->form_validation->set_rules('last_name', 'Last name', 'trim|required|max_length[100]');
+			$this->form_validation->set_rules('email', 'Email', 'trim|required|valid_email|callback__email_free['.$user_id.']');
+			$this->form_validation->set_rules('password', 'New password', 'min_length[6]');
+
+			if ($this->form_validation->run())
+			{
+				$update = array(
+					'first_name' => $this->input->post('first_name'),
+					'last_name'  => $this->input->post('last_name'),
+					'email_id'   => strtolower($this->input->post('email')),
+					'updated_at' => date('Y-m-d H:i:s'),
+				);
+				if ((string) $this->input->post('password') !== '')
+				{
+					$update['password'] = password_hash($this->input->post('password'), PASSWORD_DEFAULT);
+				}
+				$this->db->where('id', $user_id)->update('users', $update);
+				$this->session->set_userdata(array('first_name' => $update['first_name'], 'last_name' => $update['last_name'], 'email' => $update['email_id']));
+				$this->_flash('success', 'Your account has been updated.');
+				redirect('welcome/user_account');
+			}
+		}
+
+		$data['user']   = $user;
+		$data['orders'] = $this->db->where('email', $user->email_id)->order_by('id', 'desc')->limit(10)->get('orders')->result();
+		$this->load->template('welcome/user_account', $data);
+	}
+
+	/** form_validation callback: email not used by another account. */
+	public function _email_free($email, $user_id)
+	{
+		$taken = $this->db->where('email_id', strtolower($email))->where('id !=', (int) $user_id)->count_all_results('users');
+		if ($taken)
+		{
+			$this->form_validation->set_message('_email_free', 'This email is already used by another account.');
+			return FALSE;
+		}
+		return TRUE;
+	}
+
+	public function user_logout()
+	{
+		$this->session->unset_userdata(array('id', 'email', 'first_name', 'last_name', 'authenticate'));
+		redirect('welcome/index');
+	}
+
+	/* ================================================================== *
+	 * Wishlist & compare
+	 * ================================================================== */
+
+	public function addWishlist()
+	{
+		$this->_add_to_list('wishlist', 'wishlist');
+	}
+
+	public function wishlist()
+	{
+		$this->_require_login();
+		$this->load->template('welcome/wishlist');
+	}
+
+	public function remove_wishlist($pdt_id)
+	{
+		$user_id = $this->_require_login();
+		$this->db->where('user_id', $user_id)->where('pdt_id', (int) $pdt_id)->update('wishlist', array('is_active' => 0, 'updated_at' => date('Y-m-d H:i:s')));
+		redirect('welcome/wishlist');
+	}
+
+	public function compare()
+	{
+		if ($this->input->method() === 'post')
+		{
+			return $this->_add_to_list('compare', 'compare list');
+		}
+		$this->_require_login();
+		$this->load->template('welcome/compare');
+	}
+
+	public function remove_compare($pdt_id)
+	{
+		$user_id = $this->_require_login();
+		$this->db->where('user_id', $user_id)->where('pdt_id', (int) $pdt_id)->update('compare', array('is_active' => 0, 'updated_at' => date('Y-m-d H:i:s')));
+		redirect('welcome/compare');
+	}
+
+	/* ================================================================== *
+	 * Helpers
+	 * ================================================================== */
+
+	private function _layout_data()
+	{
+		$user_id = $this->_user_id();
+		return array(
+			'cartItems'    => $this->cart->contents(),
+			'wishItems'    => $user_id ? $this->db->where('user_id', $user_id)->where('is_active', 1)->order_by('id', 'desc')->get('wishlist')->result() : array(),
+			'compareItems' => $user_id ? $this->db->where('user_id', $user_id)->where('is_active', 1)->order_by('id', 'asc')->get('compare')->result() : array(),
+			'brands'       => $this->db->where('is_active', 1)->order_by('id', 'desc')->get('brands')->result(),
+			'shipping'     => $this->_shipping_fee(),
+		);
+	}
+
+	private function _user_id()
+	{
+		$id = (int) $this->session->userdata('id');
+		return $id > 0 ? $id : NULL;
+	}
+
+	/** Redirect guests to sign in (or return a JSON hint for AJAX). Returns the user id. */
+	private function _require_login()
+	{
+		$user_id = $this->_user_id();
+		if ($user_id) return $user_id;
+
+		if ($this->input->is_ajax_request())
+		{
+			$this->_json(array('ok' => FALSE, 'login' => site_url('welcome/signIn'), 'message' => 'Please sign in first.'));
+			$this->output->_display();
+			exit;
+		}
+		$this->session->set_userdata('after_login', uri_string());
+		redirect('welcome/signIn');
+	}
+
+	private function _after_login_url()
+	{
+		$url = (string) $this->session->userdata('after_login');
+		$this->session->unset_userdata('after_login');
+		return preg_match('#^welcome/[A-Za-z_]+(/[\w-]*)?$#', $url) ? $url : 'welcome/index';
+	}
+
+	private function _login_user($user)
+	{
+		$this->session->sess_regenerate(TRUE);
+		$this->session->set_userdata(array(
+			'id'           => (int) $user->id,
+			'email'        => $user->email_id,
+			'first_name'   => $user->first_name,
+			'last_name'    => $user->last_name,
+			'authenticate' => TRUE,
+		));
+	}
+
+	/** Verify a password; transparently upgrades legacy plain-text passwords to a hash. */
+	private function _check_password($user, $password)
+	{
+		$stored = (string) $user->password;
+		$info   = password_get_info($stored);
+
+		if ( ! empty($info['algo']))
+		{
+			if ( ! password_verify($password, $stored)) return FALSE;
+			if (password_needs_rehash($stored, PASSWORD_DEFAULT))
+			{
+				$this->db->where('id', $user->id)->update('users', array('password' => password_hash($password, PASSWORD_DEFAULT)));
+			}
+			return TRUE;
+		}
+
+		// legacy plain-text password
+		if ($stored !== '' && hash_equals($stored, $password))
+		{
+			$this->db->where('id', $user->id)->update('users', array('password' => password_hash($password, PASSWORD_DEFAULT)));
+			return TRUE;
+		}
+		return FALSE;
+	}
+
+	private function _active_product($id)
+	{
+		$id = (int) $id;
+		return $id > 0 ? $this->db->where('id', $id)->where('is_active', 1)->get('products')->row() : NULL;
+	}
+
+	/** @return TRUE|string  TRUE on success, otherwise an error message */
+	private function _add_to_cart($product, $qty)
+	{
+		$stock   = (int) $product->pdt_stk;
+		$in_cart = 0;
+		$rowid   = NULL;
+		foreach ($this->cart->contents() as $item)
+		{
+			if ((int) $item['id'] === (int) $product->id) { $in_cart = (int) $item['qty']; $rowid = $item['rowid']; }
+		}
+
+		if ($stock <= 0) return 'Sorry, "'.$product->pdt_name.'" is out of stock.';
+		if ($in_cart + $qty > $stock)
+		{
+			return 'Only '.$stock.' unit(s) of "'.$product->pdt_name.'" available'.($in_cart ? ' and you already have '.$in_cart.' in your cart' : '').'.';
+		}
+
+		if ($rowid)
+		{
+			$this->cart->update(array('rowid' => $rowid, 'qty' => $in_cart + $qty, 'price' => to_price($product->new_pdt_cost)));
+		}
+		else
+		{
+			$this->cart->insert(array(
+				'id'    => $product->id,
+				'qty'   => $qty,
+				'price' => to_price($product->new_pdt_cost),
+				'name'  => trim($product->pdt_name),
+				'image' => $product->pdt_image,
+			));
+		}
+		return TRUE;
+	}
+
+	/** Re-sync cart prices/stock with the database (products may have changed). */
+	private function _refresh_cart()
+	{
+		$changed = FALSE;
+		foreach ($this->cart->contents() as $item)
+		{
+			$product = $this->_active_product($item['id']);
+			if ( ! $product || (int) $product->pdt_stk <= 0)
+			{
+				$this->cart->remove($item['rowid']);
+				$this->_flash('warning', '"'.$item['name'].'" is no longer available and was removed from your cart.');
+				$changed = TRUE;
+				continue;
+			}
+			$price = to_price($product->new_pdt_cost);
+			$qty   = min((int) $item['qty'], (int) $product->pdt_stk);
+			if ($price != $item['price'] || $qty != $item['qty'])
+			{
+				$this->cart->update(array('rowid' => $item['rowid'], 'qty' => $qty, 'price' => $price));
+				$changed = TRUE;
+			}
+		}
+		if ($changed) $this->load->vars(array('cartItems' => $this->cart->contents()));
+	}
+
+	private function _add_to_list($table, $label)
+	{
+		$user_id = $this->_require_login();
+		$product = $this->_active_product($this->input->post('product_id'));
+		if ( ! $product)
+		{
+			return $this->_respond(FALSE, 'This product is no longer available.', 'welcome/'.$table);
+		}
+
+		$exists = $this->db->where('user_id', $user_id)->where('pdt_id', $product->id)->where('is_active', 1)->count_all_results($table);
+		if ($exists)
+		{
+			return $this->_respond(TRUE, '"'.$product->pdt_name.'" is already in your '.$label.'.', 'welcome/'.$table);
+		}
+
+		if ($table === 'compare' && $this->db->where('user_id', $user_id)->where('is_active', 1)->count_all_results('compare') >= 4)
+		{
+			return $this->_respond(FALSE, 'You can compare up to 4 products. Remove one first.', 'welcome/compare');
+		}
+
+		$row = array(
+			'user_id'    => $user_id,
+			'pdt_id'     => $product->id,
+			'pdt_qty'    => 1,
+			'pdt_cost'   => trim($product->new_pdt_cost),
+			'pdt_name'   => $product->pdt_name,
+			'pdt_image'  => $product->pdt_image,
+			'is_active'  => 1,
+			'created_at' => date('Y-m-d H:i:s'),
+		);
+		if ($table === 'compare') $row['pdt_specification'] = $product->pdt_specification;
+		$this->db->insert($table, $row);
+
+		return $this->_respond(TRUE, '"'.$product->pdt_name.'" added to your '.$label.'.', 'welcome/'.$table);
+	}
+
+	private function _shipping_fee()
+	{
+		return (float) $this->config->item('shipping_fee');
+	}
+
+	private function _flash($type, $message)
+	{
+		$messages   = (array) $this->session->flashdata('store_messages');
+		$messages[] = array('type' => $type, 'text' => $message);
+		$this->session->set_flashdata('store_messages', $messages);
+	}
+
+	/** JSON for AJAX callers, otherwise flash + redirect. */
+	private function _respond($ok, $message, $redirect, array $extra = array())
+	{
+		if ($this->input->is_ajax_request())
+		{
+			return $this->_json(array_merge(array('ok' => (bool) $ok, 'message' => $message), $extra));
+		}
+		$this->_flash($ok ? 'success' : 'danger', $message);
+		redirect($redirect);
+	}
+
+	private function _json($data)
+	{
+		$this->output->set_content_type('application/json')->set_output(json_encode($data));
+	}
+
+	private function _send_order_email($order_id)
+	{
+		if ( ! $this->config->item('mail_enabled')) return;
+
+		try
+		{
+			$order    = $this->db->where('order_id', $order_id)->get('orders')->row();
+			$customer = $this->db->where('email', $order->email)->order_by('id', 'desc')->get('customers')->row();
+			$this->load->model('order_model');
+			$items    = $this->order_model->items($order);
+
+			$rows = '';
+			foreach ($items as $it)
+			{
+				$rows .= '<tr><td>'.e($it->name).'</td><td align="center">'.(int) $it->qty.'</td><td align="right">'.money($it->subtotal).'</td></tr>';
+			}
+			$link = site_url('welcome/track_order?orderid='.rawurlencode($order->order_id));
+			$body = '<div style="font-family:Arial,sans-serif">'
+			      .'<p>Hello '.e($customer->first_name.' '.$customer->last_name).',</p>'
+			      .'<p>Thank you for your order! Your order ID is <strong>'.e($order->order_id).'</strong>.</p>'
+			      .'<table cellpadding="6" style="border-collapse:collapse" border="1"><tr><th>Product</th><th>Qty</th><th>Subtotal</th></tr>'.$rows
+			      .'<tr><td colspan="2" align="right"><strong>Total</strong></td><td align="right"><strong>'.money($order->amount_payable).'</strong></td></tr></table>'
+			      .'<p>Payment: '.e(isset($this->payment_methods[$order->payment_mode]) ? $this->payment_methods[$order->payment_mode] : $order->payment_mode).'</p>'
+			      .'<p>Shipping to: '.e($customer->addressline1.', '.$customer->addressline2.', '.$customer->city.', '.$customer->state.' '.$customer->zipcode).'</p>'
+			      .'<p><a href="'.e($link).'">Track your order</a></p></div>';
+
+			require_once FCPATH.'assets/phpmailer/class.phpmailer.php';
+			require_once FCPATH.'assets/phpmailer/class.smtp.php';
+			$mail = new PHPMailer;
+			$mail->isSMTP();
+			$mail->Host       = $this->config->item('smtp_host');
+			$mail->Port       = (int) $this->config->item('smtp_port');
+			$mail->SMTPAuth   = TRUE;
+			$mail->SMTPSecure = $this->config->item('smtp_secure');
+			$mail->Username   = $this->config->item('smtp_user');
+			$mail->Password   = $this->config->item('smtp_pass');
+			$mail->Timeout    = 10;
+			$mail->CharSet    = 'UTF-8';
+			$mail->setFrom($this->config->item('mail_from') ?: $this->config->item('smtp_user'), $this->config->item('mail_from_name'));
+			$mail->addAddress($order->email);
+			$mail->isHTML(TRUE);
+			$mail->Subject = 'Your order '.$order->order_id;
+			$mail->Body    = $body;
+			if ( ! $mail->send())
+			{
+				log_message('error', 'Order email failed for '.$order_id.': '.$mail->ErrorInfo);
+			}
+		}
+		catch (Throwable $ex)
+		{
+			log_message('error', 'Order email failed for '.$order_id.': '.$ex->getMessage());
+		}
+	}
 }
-
-

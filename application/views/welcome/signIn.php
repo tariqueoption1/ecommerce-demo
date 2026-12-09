@@ -1,70 +1,33 @@
-<!DOCTYPE html>
-<html lang="en-US" itemscope="itemscope" itemtype="http://schema.org/WebPage">
+<div id="content" class="site-content" tabindex="-1">
+	<div class="container">
+		<nav class="woocommerce-breadcrumb"><a href="<?= base_url() ?>">Home</a><span class="delimiter"><i class="fa fa-angle-right"></i></span>Sign In</nav>
+		<div id="primary" class="content-area">
+			<main id="main" class="site-main">
+				<div class="auth-card">
+					<h1 class="entry-title" style="margin-top:0">Sign In</h1>
+					<p>Welcome back! Sign in to see your wishlist, compare products and check out faster.</p>
 
-    <body class="page full-width">
-        <div id="page" class="hfeed site">
-            <a class="skip-link screen-reader-text" href="#site-navigation">Skip to navigation</a>
-            <a class="skip-link screen-reader-text" href="#content">Skip to content</a>
+					<?php if ( ! empty($login_error)): ?>
+						<div class="store-alert store-alert-danger"><?= e($login_error) ?></div>
+					<?php endif; ?>
 
-            <div id="content" class="site-content" tabindex="-1">
-                <div class="container">
-
-                    <nav class="woocommerce-breadcrumb" >
-                        <a href="<?php echo base_url(); ?>">Home</a>
-                        <span class="delimiter"><i class="fa fa-angle-right"></i></span>
-                        Sign In
-                    </nav><!-- .woocommerce-breadcrumb -->
-
-                    <div id="primary" class="content-area">
-                        <main id="main" class="site-main">
-
-                            <article class="hentry">
-
-                                <header class="entry-header">
-                                    <h1 class="entry-title">Sign In</h1>
-                                </header><!-- .entry-header -->
-
-                                <div class="entry-content">
-                                    <div class="row">
-                                        <div class="col-sm-12">
-                                            <div role="form" class="wpcf7">
-                                                <div class="screen-reader-response"></div>
-                                                <form action="#" method="post" class="wpcf7-form">
-
-                                                    <div class="form-group row">
-
-                                                         <div class="col-xs-12 col-md-6">
-                                                            <label>Email*</label><br />
-                                                            <span class="wpcf7-form-control-wrap last-name">
-                                                                <input type="email" name="email" value="" size="40" class="wpcf7-form-control input-text" aria-required="true" aria-invalid="false" />
-                                                            </span>
-                                                        </div>
-                                                         <div class="col-xs-12 col-md-6">
-                                                            <label>Password*</label><br />
-                                                            <span class="wpcf7-form-control-wrap last-name">
-                                                                <input type="password" name="password" value="" size="40" class="wpcf7-form-control input-text" aria-required="true" aria-invalid="false" />
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div class="form-group clearfix">
-                                                        <p><input type="submit" name="submit" value="Sign In" class="wpcf7-form-control wpcf7-submit" />&nbsp; <a class="button" href="<?php echo base_url(); ?>welcome/signUp" >Sign Up</a></p>
-                                                    </div>
-                                                </form>
-                                            </div>
-                                        </div><!-- .col -->
-
-                                    </div><!-- .row -->
-                                </div><!-- .entry-content -->
-
-                            </article><!-- #post-## -->
-
-                        </main><!-- #main -->
-                    </div><!-- #primary -->
-
-                </div><!-- .col-full -->
-            </div><!-- #content -->
-
-        </div><!-- #page -->
-
-    </body>
-</html>
+					<form action="<?= base_url('welcome/signIn') ?>" method="post">
+						<p class="form-row">
+							<label for="email">Email *</label>
+							<input type="email" id="email" name="email" value="<?= e($this->input->post('email')) ?>" class="input-text" required autofocus autocomplete="email">
+						</p>
+						<p class="form-row">
+							<label for="password">Password *</label>
+							<input type="password" id="password" name="password" class="input-text" required autocomplete="current-password">
+						</p>
+						<p class="form-row">
+							<button type="submit" class="button">Sign In</button>
+						</p>
+					</form>
+					<hr>
+					<p style="margin:0">New here? <a href="<?= base_url('welcome/signUp') ?>">Create an account</a></p>
+				</div>
+			</main>
+		</div>
+	</div>
+</div>

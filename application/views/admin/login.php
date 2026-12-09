@@ -1,35 +1,37 @@
-<body>
-	<div class="main-wthree">
-	<div class="container">
-	<div class="sin-w3-agile">
-		<h2>Sign In</h2>
-		<form action="#" method="post">
-			<div class="username">
-				<span class="username">Username:</span>
-				<input type="text" name="name" class="name" placeholder="" required="">
-				<div class="clearfix"></div>
-			</div>
-			<div class="password-agileits">
-				<span class="username">Password:</span>
-				<input type="password" name="password" class="password" placeholder="" required="">
-				<div class="clearfix"></div>
-			</div>
-			<div class="rem-for-agile">
-				<input type="checkbox" name="remember" class="remember">Remember me<br>
-				<a href="#">Forgot Password</a><br>
-			</div>
-			<div class="login-w3">
-					<input type="submit" class="login" value="Sign In">
-			</div>
-			<div class="clearfix"></div>
-		</form>
-				<div class="back">
-					<a href="index.html">Back to home</a>
-				</div>
-				<div class="footer">
-					<p>&copy; 2018 CAN . All Rights Reserved </p>
-				</div>
-	</div>
-	</div>
-	</div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Sign in | <?= e($this->config->item('shop_name')) ?> Admin</title>
+	<link rel="shortcut icon" href="<?= asset_url() ?>images/it_logo.png">
+	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/bootstrap.min.css">
+	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/font-awesome.css">
+	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/admin.css?v=2">
+</head>
+<body class="adm">
+<div class="adm-login">
+	<form class="adm-login-card" method="post" action="<?= site_url('admin/login') ?>">
+		<?= csrf_field() ?>
+		<img src="<?= asset_url() ?>images/it_logo.png" alt="">
+		<h2><?= e($this->config->item('shop_name')) ?> Admin</h2>
+		<p class="sub">Sign in to manage your store</p>
+
+		<?php if ( ! empty($error)): ?>
+			<div class="alert alert-danger"><?= e($error) ?></div>
+		<?php endif; ?>
+
+		<div class="form-group">
+			<label for="username">Username</label>
+			<input type="text" class="form-control input-lg" id="username" name="username" value="<?= e($this->input->post('username')) ?>" required autofocus autocomplete="username">
+		</div>
+		<div class="form-group">
+			<label for="password">Password</label>
+			<input type="password" class="form-control input-lg" id="password" name="password" required autocomplete="current-password">
+		</div>
+		<button type="submit" class="btn btn-accent btn-lg btn-block"><i class="fa fa-sign-in"></i> Sign in</button>
+		<p class="text-center" style="margin-top:16px"><a href="<?= base_url() ?>">&larr; Back to store</a></p>
+	</form>
+</div>
 </body>
+</html>

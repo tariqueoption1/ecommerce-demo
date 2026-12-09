@@ -3,387 +3,497 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Admin extends CI_Controller {
 
+	/** Product flags that can be toggled from the product list (column => label). */
+	private $product_flags = array(
+		'is_active'        => 'Active',
+		'featured_pdt'     => 'Featured',
+		'best_selling_pdt' => 'Best selling',
+		'spl_offer_pdt'    => 'Special offer',
+		'top_pdt'          => 'Banner',
+		'top_twenty_pdt'   => 'Top 20',
+	);
 
-	public function index(){
-        $data['brands'] = $this->db->where('is_active',1)->get('brands')->result();
+	private $order_payment_statuses  = array('pending', 'succeeded', 'failed', 'refunded');
+	private $order_shipment_statuses = array('processing', 'shipped', 'delivered', 'cancelled');
 
-		$this->load->adminTemplate('admin/dashboard',$data);
-
-	}
-
-	public function login() {
-		$this->load->adminTemplate('admin/login');
-	}
-
-	public function dashboard(){
-        $data['products'] = $this->db->where('is_active',1)->get('products')->result();
-        $data['brands'] = $this->db->where('is_active',1)->get('brands')->result();
-        // echo '<pre>'; print_r($data['brands']); exit;
-
-		$this->load->adminTemplate('admin/dashboard',$data);
-	}
-
-	public function employee()
+	public function __construct()
 	{
-		$this->load->adminTemplate('admin/employee');
+		parent::__construct();
+		$this->load->library('form_validation');
+		$this->form_validation->set_error_delimiters('<div>', '</div>');
+
+		$public = array('login');
+		if ( ! in_array($this->router->fetch_method(), $public, TRUE) && ! $this->session->userdata('admin_logged_in'))
+		{
+			redirect('admin/login');
+		}
 	}
-	public function upload_brands($brand_id=null)
+
+	/* ------------------------------------------------------------------ *
+	 * Auth
+	 * ------------------------------------------------------------------ */
+
+	public function login()
 	{
-		if (isset($_POST['submit']) && $this->input->server('REQUEST_METHOD') == 'POST' && !empty($brand_id)) {
-            $data = array('brand_name' =>$this->input->post('brand_name'),
-                            'created_at'=>date('Y-m-d H:i:s'));
+		if ($this->session->userdata('admin_logged_in'))
+		{
+			redirect('admin/dashboard');
+		}
 
-            if (isset($_FILES['brand_image']) && !empty($_FILES['brand_image'])) {
-                $file_ext = pathinfo($_FILES["brand_image"]["name"],PATHINFO_EXTENSION);
-                $config['upload_path']   = 'assets/images/brands';
-                $config['allowed_types'] = 'gif|jpg|png|jpeg';
-                // $config['max_width']  = '328';
-                // $config['max_height']  = '210';
-                $config['file_name'] = time();
-                $config['overwrite']     = TRUE;
-                $config['encrypt_name']  = FALSE;
-                $config['remove_spaces'] = TRUE;
-                $this->load->library('upload', $config);
-                
-                if (!$this->upload->do_upload('brand_image')) {
-                    $error = array(
-                        'error' => $this->upload->display_errors()
-                    );
-                    echo '<pre>';
-                    print_r($error);
-                    
-                } else {
-                    $result = array(
-                        'brand_image' => $this->upload->data('brand_image')
-                    );
-                    $this->upload->do_upload('brand_image');
-                    $data['brand_image'] = $config['file_name'].'.'.$file_ext;
-                }
+		$data = array('error' => NULL);
 
-            }
-               $this->db->where('id',$brand_id)->update('brands',$data);
-                redirect('admin/upload_brands');
-        }
+		if ($this->input->method() === 'post')
+		{
+			$username = trim((string) $this->input->post('username'));
+			$password = (string) $this->input->post('password');
 
+			if (hash_equals((string) $this->config->item('admin_username'), $username)
+				&& password_verify($password, (string) $this->config->item('admin_password_hash')))
+			{
+				$this->session->sess_regenerate(TRUE);
+				$this->session->set_userdata(array('admin_logged_in' => TRUE, 'admin_username' => $username));
+				redirect('admin/dashboard');
+			}
+			$data['error'] = 'Invalid username or password.';
+		}
 
-		if (isset($_POST['submit']) && $this->input->server('REQUEST_METHOD') == 'POST') {
-            $data = array('brand_name' =>$this->input->post('brand_name'),
-                            'created_at'=>date('Y-m-d H:i:s'));
-
-            if (isset($_FILES['brand_image']) && !empty($_FILES['brand_image'])) {
-                $file_ext = pathinfo($_FILES["brand_image"]["name"],PATHINFO_EXTENSION);
-                $config['upload_path']   = 'assets/images/brands';
-                $config['allowed_types'] = 'gif|jpg|png|jpeg';
-                // $config['max_width']  = '328';
-                // $config['max_height']  = '210';
-                $config['file_name'] = time();
-                $config['overwrite']     = TRUE;
-                $config['encrypt_name']  = FALSE;
-                $config['remove_spaces'] = TRUE;
-                $this->load->library('upload', $config);
-                
-                if (!$this->upload->do_upload('brand_image')) {
-                    $error = array(
-                        'error' => $this->upload->display_errors()
-                    );
-                    echo '<pre>';
-                    print_r($error);
-                    
-                } else {
-                    $result = array(
-                        'brand_image' => $this->upload->data('brand_image')
-                    );
-                    $this->upload->do_upload('brand_image');
-                    $data['brand_image'] = $config['file_name'].'.'.$file_ext;
-                }
-
-            }
-               $this->db->insert('brands',$data);
-        }
-        
-        $data['brands'] = $this->db->where('is_active',1)->get('brands')->result();
-        $data['edit'] = $this->db->where('id',$brand_id)->get('brands')->row();
-
-
-		$this->load->adminTemplate('admin/upload_brands',$data);
+		$this->load->view('admin/login', $data);
 	}
-	public function delete_brand($brand_delete)
+
+	public function logout()
 	{
-		$delete = array(
-		      'is_active' => 0
-		       );
-
-		$this->db->where('id',$brand_delete)->update('brands',$delete);
-		  redirect('admin/upload_brands');
+		$this->session->unset_userdata(array('admin_logged_in', 'admin_username'));
+		redirect('admin/login');
 	}
-	public function upload_products($product_id=null)
-    {
-        if (isset($_POST['submit']) && $this->input->server('REQUEST_METHOD') == 'POST' && !empty($product_id)) {
-            $data = array('brand_id' =>$this->input->post('brand_id'),
-                          'brand' =>$this->input->post('brand'),
-                          'pdt_sku' =>$this->input->post('pdt_sku'),
-                          'spl_offer_pdt' =>$this->input->post('special'),
-                          'top_pdt' =>$this->input->post('top'),
-                          'best_selling_pdt' =>$this->input->post('best'),
-                          'featured_pdt' =>$this->input->post('featured'),
-                          'top_twenty_pdt' =>$this->input->post('top_twenty_pdt'),
-                          'pdt_name' =>$this->input->post('pdt_name'),
-                          'pdt_specification' =>$this->input->post('pdt_specification'),
-                          'pdt_desc' =>$this->input->post('pdt_desc'),
-                          'new_pdt_cost' =>$this->input->post('new_pdt_cost'),
-                          'old_pdt_cost' =>$this->input->post('old_pdt_cost'),
-                          'pdt_color' =>$this->input->post('pdt_color'),
-                          'pdt_stk' =>$this->input->post('pdt_stk'),
-                           'created_at'=>date('Y-m-d H:i:s'));
 
-            if (isset($_FILES['pdt_image']) && !empty($_FILES['pdt_image'])) {
-                $file_ext = pathinfo($_FILES["pdt_image"]["name"],PATHINFO_EXTENSION);
-                $config['upload_path']   = 'assets/images/products';
-                $config['allowed_types'] = 'gif|jpg|png|jpeg';
-                // $config['max_width']  = '328';
-                // $config['max_height']  = '210';
-                $config['file_name'] = time();
-                $config['overwrite']     = TRUE;
-                $config['encrypt_name']  = FALSE;
-                $config['remove_spaces'] = TRUE;
-                $this->load->library('upload', $config);
-                
-                if (!$this->upload->do_upload('pdt_image')) {
-                    $error = array(
-                        'error' => $this->upload->display_errors()
-                    );
-                    echo '<pre>';
-                    print_r($error);
-                    
-                } else {
-                    $result = array(
-                        'pdt_image' => $this->upload->data('pdt_image')
-                    );
-                    $this->upload->do_upload('pdt_image');
-                    $data['pdt_image'] = $config['file_name'].'.'.$file_ext;
-                }
+	/* ------------------------------------------------------------------ *
+	 * Dashboard
+	 * ------------------------------------------------------------------ */
 
-            }
-               $this->db->where('id',$product_id)->update('products',$data);
-                redirect('admin/upload_products');
-        }
-        if (isset($_POST['submit']) && $this->input->server('REQUEST_METHOD') == 'POST') {
-            $data = array('brand_id' =>$this->input->post('brand_id'),
-                          'brand' =>$this->input->post('brand'),
-                          'pdt_sku' =>$this->input->post('pdt_sku'),
-                          'spl_offer_pdt' =>$this->input->post('special'),
-                          'top_pdt' =>$this->input->post('top'),
-                          'best_selling_pdt' =>$this->input->post('best'),
-                          'featured_pdt' =>$this->input->post('featured'),
-                          'top_twenty_pdt' =>$this->input->post('top_twenty_pdt'),
-                          'pdt_name' =>$this->input->post('pdt_name'),
-                          'pdt_specification' =>$this->input->post('pdt_specification'),
-                          'pdt_desc' =>$this->input->post('pdt_desc'),
-                          'new_pdt_cost' =>$this->input->post('new_pdt_cost'),
-                          'old_pdt_cost' =>$this->input->post('old_pdt_cost'),
-                          'pdt_color' =>$this->input->post('pdt_color'),
-                          'pdt_stk' =>$this->input->post('pdt_stk'),
-                           'created_at'=>date('Y-m-d H:i:s'));
-
-            if (isset($_FILES['pdt_image']) && !empty($_FILES['pdt_image'])) {
-                $file_ext = pathinfo($_FILES["pdt_image"]["name"],PATHINFO_EXTENSION);
-                $config['upload_path']   = 'assets/images/products';
-                $config['allowed_types'] = 'gif|jpg|png|jpeg';
-                // $config['max_width']  = '328';
-                // $config['max_height']  = '210';
-                $config['file_name'] = time();
-                $config['overwrite']     = TRUE;
-                $config['encrypt_name']  = FALSE;
-                $config['remove_spaces'] = TRUE;
-                $this->load->library('upload', $config);
-                
-                if (!$this->upload->do_upload('pdt_image')) {
-                    $error = array(
-                        'error' => $this->upload->display_errors()
-                    );
-                    echo '<pre>';
-                    print_r($error);
-                    
-                } else {
-                    $result = array(
-                        'pdt_image' => $this->upload->data('pdt_image')
-                    );
-                    $this->upload->do_upload('pdt_image');
-                    $data['pdt_image'] = $config['file_name'].'.'.$file_ext;
-                }
-
-            }
-               $this->db->insert('products',$data);
-        }
-        $data['brands'] = $this->db->get('brands')->result();
-        $data['products'] = $this->db->get('products')->result();
-
-		$this->load->adminTemplate('admin/upload_products',$data);
-
+	public function index()
+	{
+		redirect('admin/dashboard');
 	}
-    public function delete_products($delete_id)
-    {
-        $delete = array(
-            'is_active' => 0
-        );
-        $this->db->where('id',$delete_id)->update('products',$delete);
-        redirect('admin/upload_products');
-    }
-    public function add_to_banner($add_id)
-    {
-        $add = array(
-                        'top_pdt' => 'yes'
-                        );
-        $this->db->where('id',$add_id)->update('products',$add);
-         redirect('admin/upload_products');
-    }
-    public function remove_banner($remove_id)
-    {
-        $remove = array(
-                        'top_pdt' => 'no'
-                        );
-        $this->db->where('id',$remove_id)->update('products',$remove);
-         redirect('admin/upload_products');
-    }
-    public function add_to_spl_offer($add_id)
-    {
-        $add = array(
-                        'spl_offer_pdt' => 'yes'
-                        );
-        $this->db->where('id',$add_id)->update('products',$add);
-         redirect('admin/upload_products');
-    }
-    public function remove_from_spl_offer($remove_id)
-    {
-        $remove = array(
-                        'spl_offer_pdt' => 'no'
-                        );
-        $this->db->where('id',$remove_id)->update('products',$remove);
-         redirect('admin/upload_products');
-    }
-    public function add_to_best_selling($add_id)
-    {
-        $add = array(
-                        'best_selling_pdt' => 'yes'
-                        );
-        $this->db->where('id',$add_id)->update('products',$add);
-         redirect('admin/upload_products');
-    }
-    public function remove_from_best_selling($remove_id)
-    {
-        $remove = array(
-                        'best_selling_pdt' => 'no'
-                        );
-        $this->db->where('id',$remove_id)->update('products',$remove);
-         redirect('admin/upload_products');
-    }
-    public function add_to_featured_product($add_id)
-    {
-        $add = array(
-                        'featured_pdt' => 'yes'
-                        );
-        $this->db->where('id',$add_id)->update('products',$add);
-         redirect('admin/upload_products');
-    }
-    public function remove_from_featured_product($remove_id)
-    {
-        $remove = array(
-                        'featured_pdt' => 'no'
-                        );
-        $this->db->where('id',$remove_id)->update('products',$remove);
-         redirect('admin/upload_products');
-    }
-    public function add_in_top_twenty($add_id)
-    {
-        $add = array(
-                        'top_twenty_pdt' => 'yes'
-                        );
-        $this->db->where('id',$add_id)->update('products',$add);
-         redirect('admin/upload_products');
-    }
-    public function remove_from_top_twenty($remove_id)
-    {
-        $remove = array(
-                        'top_twenty_pdt' => 'no'
-                        );
-        $this->db->where('id',$remove_id)->update('products',$remove);
-         redirect('admin/upload_products');
-    }
-    public function multi_images()
-    {
-        $data = array(); 
-        $errorUploadType = $statusMsg = ''; 
-         
-        // If file upload form submitted 
-        if($this->input->post('submit')){ 
 
-            $brand_id = $this->input->post('brand');
-            $pdt_id = $this->input->post('product');
-            $color = $this->input->post('color');
-              
-            // If files are selected to upload 
-            if(!empty($_FILES['files']['name']) && count(array_filter($_FILES['files']['name'])) > 0){ 
-                $filesCount = count($_FILES['files']['name']); 
-                for($i = 0; $i < $filesCount; $i++){ 
-                    $_FILES['file']['name']     = $_FILES['files']['name'][$i]; 
-                    $_FILES['file']['type']     = $_FILES['files']['type'][$i]; 
-                    $_FILES['file']['tmp_name'] = $_FILES['files']['tmp_name'][$i]; 
-                    $_FILES['file']['error']     = $_FILES['files']['error'][$i]; 
-                    $_FILES['file']['size']     = $_FILES['files']['size'][$i]; 
-                     
-                    // File upload configuration 
-                    $uploadPath = 'assets/images/products'; 
-                    $config['upload_path'] = $uploadPath; 
-                    $config['allowed_types'] = 'jpg|jpeg|png|gif';
-                    $config['file_name'] = time();
+	public function dashboard()
+	{
+		$low = (int) $this->config->item('low_stock_at');
 
-                    //$config['max_size']    = '100'; 
-                    //$config['max_width'] = '1024'; 
-                    //$config['max_height'] = '768'; 
-                     
-                    // Load and initialize upload library 
-                    $this->load->library('upload', $config); 
-                    $this->upload->initialize($config); 
-                     
-                    // Upload file to server 
-                    if($this->upload->do_upload('file')){ 
-                        // Uploaded file data 
-                        $fileData = $this->upload->data(); 
-                        $uploadData[$i]['brand_id'] = $brand_id;
-                        $uploadData[$i]['pdt_id'] = $pdt_id;
-                        $uploadData[$i]['pdt_color'] = $color; 
-                        $uploadData[$i]['multi_pdt_image'] = $fileData['file_name']; 
+		$revenue = 0;
+		foreach ($this->db->select('amount_payable')->get('orders')->result() as $o)
+		{
+			$revenue += to_price($o->amount_payable);
+		}
 
+		$data = array(
+			'title'          => 'Dashboard',
+			'nav'            => 'dashboard',
+			'stats'          => array(
+				'products'  => $this->db->where('is_active', 1)->count_all_results('products'),
+				'brands'    => $this->db->where('is_active', 1)->count_all_results('brands'),
+				'orders'    => $this->db->count_all('orders'),
+				'customers' => $this->db->count_all('users'),
+				'revenue'   => $revenue,
+				'pending'   => $this->db->where('payment_status', 'pending')->count_all_results('orders'),
+			),
+			'recent_orders'  => $this->db->order_by('id', 'desc')->limit(6)->get('orders')->result(),
+			'low_stock'      => $this->db->where('is_active', 1)->where('pdt_stk <=', $low)->order_by('pdt_stk', 'asc')->limit(6)->get('products')->result(),
+			'low_stock_at'   => $low,
+		);
 
-                        // $uploadData[$i]['uploaded_on'] = date("Y-m-d H:i:s"); 
-                    }else{  
-                        $errorUploadType .= $_FILES['file']['name'].' | ';  
-                    } 
-                } 
-                 
-                $errorUploadType = !empty($errorUploadType)?'<br/>File Type Error: '.trim($errorUploadType, ' | '):''; 
-                if(!empty($uploadData)){ 
-                    // Insert files data into the database 
-                    foreach ($uploadData as $key => $value) {
-                    //echo '<pre>'; print_r($value);exit;
-                    $insert = $this->db->insert('multi_image',$value); 
+		$this->load->adminTemplate('admin/dashboard', $data);
+	}
 
-                        
-                    }
-                     
-                    // Upload status message 
-                    $statusMsg = $insert?'Files uploaded successfully!'.$errorUploadType:'Some problem occurred, please try again.'; 
-                }else{ 
-                    $statusMsg = "Sorry, there was an error uploading your file.".$errorUploadType; 
-                } 
-            }else{ 
-                $statusMsg = 'Please select image files to upload.'; 
-            } 
-        }
-         $data['brands'] = $this->db->get('brands')->result();
-        $data['products'] = $this->db->get('products')->result(); 
-        // echo '<pre>'; print_r($data['products']);exit;
-         
-        $this->load->adminTemplate('admin/multi_images',$data); 
-    } 
+	/* ------------------------------------------------------------------ *
+	 * Brands
+	 * ------------------------------------------------------------------ */
+
+	public function upload_brands($brand_id = NULL)
+	{
+		$edit = NULL;
+		if ($brand_id !== NULL)
+		{
+			$edit = $this->db->where('id', (int) $brand_id)->get('brands')->row();
+			if ( ! $edit) show_404();
+		}
+
+		if ($this->input->method() === 'post')
+		{
+			$this->form_validation->set_rules('brand_name', 'Brand name', 'trim|required|max_length[255]');
+
+			if ($this->form_validation->run())
+			{
+				$row = array('brand_name' => $this->input->post('brand_name'));
+
+				$image = $this->_upload_image('brand_image', 'assets/images/brands', $edit === NULL);
+				if ($image === FALSE)
+				{
+					// upload error already set as flash; re-render the form
+				}
+				else
+				{
+					if ($image !== NULL) $row['brand_image'] = $image;
+
+					if ($edit)
+					{
+						$row['updated_at'] = date('Y-m-d H:i:s');
+						$this->db->where('id', $edit->id)->update('brands', $row);
+						// keep the denormalised brand name on products in sync
+						$this->db->where('brand_id', $edit->id)->update('products', array('brand' => $row['brand_name']));
+						$this->_flash('success', 'Brand updated.');
+					}
+					else
+					{
+						$row['created_at'] = date('Y-m-d H:i:s');
+						$row['is_active']  = 1;
+						$this->db->insert('brands', $row);
+						$this->_flash('success', 'Brand added.');
+					}
+					redirect('admin/upload_brands');
+				}
+			}
+		}
+
+		$data = array(
+			'title'  => $edit ? 'Edit brand' : 'Brands',
+			'nav'    => 'brands',
+			'edit'   => $edit,
+			'brands' => $this->db->select('brands.*, (SELECT COUNT(*) FROM products p WHERE p.brand_id = brands.id AND p.is_active = 1) AS product_count', FALSE)
+			                     ->order_by('is_active', 'desc')->order_by('brand_name', 'asc')->get('brands')->result(),
+		);
+		$this->load->adminTemplate('admin/brands', $data);
+	}
+
+	public function brand_toggle($brand_id)
+	{
+		$this->_require_post();
+		$brand = $this->db->where('id', (int) $brand_id)->get('brands')->row();
+		if ( ! $brand) show_404();
+
+		$this->db->where('id', $brand->id)->update('brands', array('is_active' => $brand->is_active ? 0 : 1, 'updated_at' => date('Y-m-d H:i:s')));
+		$this->_flash('success', 'Brand "'.$brand->brand_name.'" '.($brand->is_active ? 'deactivated' : 'activated').'.');
+		redirect('admin/upload_brands');
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Products
+	 * ------------------------------------------------------------------ */
+
+	public function upload_products()
+	{
+		$data = array(
+			'title'    => 'Products',
+			'nav'      => 'products',
+			'flags'    => $this->product_flags,
+			'products' => $this->db->select('products.*, brands.brand_name')
+			                       ->from('products')
+			                       ->join('brands', 'brands.id = products.brand_id', 'left')
+			                       ->order_by('products.id', 'desc')->get()->result(),
+		);
+		$this->load->adminTemplate('admin/products', $data);
+	}
+
+	public function product_form($product_id = NULL)
+	{
+		$product = NULL;
+		if ($product_id !== NULL)
+		{
+			$product = $this->db->where('id', (int) $product_id)->get('products')->row();
+			if ( ! $product) show_404();
+		}
+
+		if ($this->input->method() === 'post')
+		{
+			$this->form_validation->set_rules('brand_id', 'Brand', 'required|integer');
+			$this->form_validation->set_rules('pdt_name', 'Product name', 'trim|required|max_length[255]');
+			$this->form_validation->set_rules('pdt_sku', 'SKU', 'trim|required|max_length[255]');
+			$this->form_validation->set_rules('new_pdt_cost', 'Selling price', 'trim|required|numeric|greater_than[0]');
+			$this->form_validation->set_rules('old_pdt_cost', 'MRP', 'trim|numeric');
+			$this->form_validation->set_rules('pdt_stk', 'Stock', 'trim|required|is_natural');
+			$this->form_validation->set_rules('pdt_color', 'Colour', 'trim|max_length[255]');
+			$this->form_validation->set_rules('pdt_specification', 'Specification', 'trim');
+			$this->form_validation->set_rules('pdt_desc', 'Description', 'trim');
+
+			if ($this->form_validation->run())
+			{
+				$brand = $this->db->where('id', (int) $this->input->post('brand_id'))->get('brands')->row();
+				$row = array(
+					'brand_id'          => $brand ? $brand->id : NULL,
+					'brand'             => $brand ? $brand->brand_name : '',
+					'pdt_name'          => $this->input->post('pdt_name'),
+					'pdt_sku'           => $this->input->post('pdt_sku'),
+					'new_pdt_cost'      => $this->input->post('new_pdt_cost'),
+					'old_pdt_cost'      => $this->input->post('old_pdt_cost') !== '' ? $this->input->post('old_pdt_cost') : $this->input->post('new_pdt_cost'),
+					'pdt_stk'           => (int) $this->input->post('pdt_stk'),
+					'pdt_color'         => $this->input->post('pdt_color'),
+					'pdt_specification' => $this->input->post('pdt_specification'),
+					'pdt_desc'          => $this->input->post('pdt_desc'),
+				);
+				foreach ($this->product_flags as $flag => $label)
+				{
+					if ($flag === 'is_active')
+					{
+						$row['is_active'] = $this->input->post('is_active') ? 1 : 0;
+					}
+					else
+					{
+						$row[$flag] = $this->input->post($flag) ? 'yes' : 'no';
+					}
+				}
+
+				$image = $this->_upload_image('pdt_image', 'assets/images/products', $product === NULL);
+				if ($image !== FALSE)
+				{
+					if ($image !== NULL) $row['pdt_image'] = $image;
+
+					if ($product)
+					{
+						$row['updated_at'] = date('Y-m-d H:i:s');
+						$this->db->where('id', $product->id)->update('products', $row);
+						$this->_flash('success', 'Product updated.');
+					}
+					else
+					{
+						$row['created_at'] = date('Y-m-d H:i:s');
+						$this->db->insert('products', $row);
+						$this->_flash('success', 'Product added.');
+					}
+					redirect('admin/upload_products');
+				}
+			}
+		}
+
+		$data = array(
+			'title'   => $product ? 'Edit product' : 'Add product',
+			'nav'     => 'products',
+			'product' => $product,
+			'flags'   => $this->product_flags,
+			'brands'  => $this->db->order_by('brand_name', 'asc')->get('brands')->result(),
+		);
+		$this->load->adminTemplate('admin/product_form', $data);
+	}
+
+	public function product_toggle($product_id, $flag)
+	{
+		$this->_require_post();
+		if ( ! isset($this->product_flags[$flag])) show_404();
+
+		$product = $this->db->where('id', (int) $product_id)->get('products')->row();
+		if ( ! $product) show_404();
+
+		if ($flag === 'is_active')
+		{
+			$value = $product->is_active ? 0 : 1;
+		}
+		else
+		{
+			$value = ($product->$flag === 'yes') ? 'no' : 'yes';
+		}
+		$this->db->where('id', $product->id)->update('products', array($flag => $value, 'updated_at' => date('Y-m-d H:i:s')));
+
+		$on = ($value === 1 || $value === 'yes');
+		$this->_flash('success', '"'.$product->pdt_name.'": '.$this->product_flags[$flag].' '.($on ? 'on' : 'off').'.');
+		redirect('admin/upload_products');
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Product gallery images
+	 * ------------------------------------------------------------------ */
+
+	public function multi_images()
+	{
+		if ($this->input->method() === 'post')
+		{
+			$product = $this->db->where('id', (int) $this->input->post('product'))->get('products')->row();
+			$color   = trim((string) $this->input->post('color'));
+
+			if ( ! $product)
+			{
+				$this->_flash('danger', 'Please choose a product.');
+			}
+			elseif (empty($_FILES['files']['name']) || count(array_filter((array) $_FILES['files']['name'])) === 0)
+			{
+				$this->_flash('danger', 'Please select one or more images to upload.');
+			}
+			else
+			{
+				$this->load->library('upload');
+				$uploaded = 0;
+				$failed   = array();
+				$files    = $_FILES['files'];
+
+				for ($i = 0, $n = count($files['name']); $i < $n; $i++)
+				{
+					if ($files['name'][$i] === '') continue;
+					$_FILES['gallery_file'] = array(
+						'name'     => $files['name'][$i],
+						'type'     => $files['type'][$i],
+						'tmp_name' => $files['tmp_name'][$i],
+						'error'    => $files['error'][$i],
+						'size'     => $files['size'][$i],
+					);
+					$this->upload->initialize($this->_upload_config('assets/images/products'));
+
+					if ($this->upload->do_upload('gallery_file'))
+					{
+						$this->db->insert('multi_image', array(
+							'brand_id'        => $product->brand_id,
+							'pdt_id'          => $product->id,
+							'pdt_color'       => $color !== '' ? $color : $product->pdt_color,
+							'multi_pdt_image' => $this->upload->data('file_name'),
+						));
+						$uploaded++;
+					}
+					else
+					{
+						$failed[] = $files['name'][$i].' ('.strip_tags($this->upload->display_errors('', '')).')';
+					}
+				}
+
+				if ($uploaded) $this->_flash('success', $uploaded.' image(s) uploaded for "'.$product->pdt_name.'".');
+				if ($failed)   $this->_flash('danger', 'Not uploaded: '.implode('; ', $failed));
+			}
+			redirect('admin/multi_images'.($product ? '?product='.$product->id : ''));
+		}
+
+		$selected = (int) $this->input->get('product');
+		$products = $this->db->select('id, pdt_name, pdt_color, is_active')->order_by('pdt_name', 'asc')->get('products')->result();
+
+		$this->db->select('multi_image.*, products.pdt_name')
+		         ->from('multi_image')
+		         ->join('products', 'products.id = multi_image.pdt_id', 'left');
+		if ($selected) $this->db->where('multi_image.pdt_id', $selected);
+		$images = $this->db->order_by('multi_image.pdt_id', 'desc')->order_by('multi_image.id', 'desc')->get()->result();
+
+		$data = array(
+			'title'    => 'Product images',
+			'nav'      => 'images',
+			'selected' => $selected,
+			'products' => $products,
+			'images'   => $images,
+		);
+		$this->load->adminTemplate('admin/multi_images', $data);
+	}
+
+	public function delete_image($image_id)
+	{
+		$this->_require_post();
+		$image = $this->db->where('id', (int) $image_id)->get('multi_image')->row();
+		if ( ! $image) show_404();
+
+		$this->db->where('id', $image->id)->delete('multi_image');
+		$path = FCPATH.'assets/images/products/'.basename($image->multi_pdt_image);
+		// only remove the file if nothing else (e.g. a product's main image) uses it
+		$in_use = $this->db->where('pdt_image', $image->multi_pdt_image)->count_all_results('products')
+		        + $this->db->where('multi_pdt_image', $image->multi_pdt_image)->count_all_results('multi_image');
+		if ( ! $in_use && is_file($path)) @unlink($path);
+
+		$this->_flash('success', 'Image removed.');
+		redirect('admin/multi_images'.($this->input->post('product') ? '?product='.(int) $this->input->post('product') : ''));
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Orders
+	 * ------------------------------------------------------------------ */
+
+	public function orders()
+	{
+		$data = array(
+			'title'  => 'Orders',
+			'nav'    => 'orders',
+			'orders' => $this->db->order_by('id', 'desc')->get('orders')->result(),
+		);
+		$this->load->adminTemplate('admin/orders', $data);
+	}
+
+	public function order($order_id)
+	{
+		$order = $this->db->where('id', (int) $order_id)->get('orders')->row();
+		if ( ! $order) show_404();
+
+		if ($this->input->method() === 'post')
+		{
+			$payment  = $this->input->post('payment_status');
+			$shipment = $this->input->post('shipment_status');
+			$update   = array();
+			if (in_array($payment, $this->order_payment_statuses, TRUE))   $update['payment_status']  = $payment;
+			if (in_array($shipment, $this->order_shipment_statuses, TRUE)) $update['shipment_status'] = $shipment;
+			if ($update)
+			{
+				$this->db->where('id', $order->id)->update('orders', $update);
+				$this->_flash('success', 'Order '.$order->order_id.' updated.');
+			}
+			redirect('admin/order/'.$order->id);
+		}
+
+		$this->load->model('order_model');
+		$data = array(
+			'title'     => 'Order '.$order->order_id,
+			'nav'       => 'orders',
+			'order'     => $order,
+			'items'     => $this->order_model->items($order),
+			'customer'  => $this->db->where('email', $order->email)->order_by('id', 'desc')->get('customers')->row(),
+			'payment_statuses'  => $this->order_payment_statuses,
+			'shipment_statuses' => $this->order_shipment_statuses,
+		);
+		$this->load->adminTemplate('admin/order_view', $data);
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Helpers
+	 * ------------------------------------------------------------------ */
+
+	private function _require_post()
+	{
+		if ($this->input->method() !== 'post') show_error('Method not allowed', 405);
+	}
+
+	private function _flash($type, $message)
+	{
+		$messages   = (array) $this->session->flashdata('admin_messages');
+		$messages[] = array('type' => $type, 'text' => $message);
+		$this->session->set_flashdata('admin_messages', $messages);
+	}
+
+	private function _upload_config($path)
+	{
+		return array(
+			'upload_path'   => FCPATH.$path,
+			'allowed_types' => 'gif|jpg|jpeg|png|webp',
+			'max_size'      => 5120,
+			'encrypt_name'  => TRUE,
+		);
+	}
+
+	/**
+	 * Upload a single image field.
+	 * @return string|null|false  file name, NULL if no file was sent (and none required), FALSE on error
+	 */
+	private function _upload_image($field, $path, $required)
+	{
+		if (empty($_FILES[$field]['name']))
+		{
+			if ($required)
+			{
+				$this->_flash_now('Please choose an image.');
+				return FALSE;
+			}
+			return NULL;
+		}
+
+		$this->load->library('upload');
+		$this->upload->initialize($this->_upload_config($path));
+		if ( ! $this->upload->do_upload($field))
+		{
+			$this->_flash_now(strip_tags($this->upload->display_errors('', '')));
+			return FALSE;
+		}
+		return $this->upload->data('file_name');
+	}
+
+	/** Message shown on the current request (form re-render), not after a redirect. */
+	private function _flash_now($text)
+	{
+		$this->load->vars(array('form_error' => $text));
+	}
 }
