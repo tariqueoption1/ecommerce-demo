@@ -440,8 +440,256 @@ class Admin extends CI_Controller {
 	}
 
 	/* ------------------------------------------------------------------ *
+	 * Live chat inbox
+	 * ------------------------------------------------------------------ */
+
+	public function chat($conversation_id = NULL)
+	{
+		$this->_require_chat();
+		$filter  = $this->_chat_filter();
+		$current = NULL;
+		if ($conversation_id !== NULL)
+		{
+			$current = $this->chat_model->get($conversation_id);
+			if ( ! $current) show_404();
+			$this->chat_model->update($current->id, array('admin_unread' => 0));
+		}
+
+		$data = array(
+			'title'         => 'Live chat',
+			'nav'           => 'chat',
+			'filter'        => $filter,
+			'counts'        => $this->chat_model->inbox_counts(),
+			'conversations' => $this->chat_model->inbox($filter),
+			'current'       => $current,
+			'messages'      => $current ? $this->chat_model->messages($current->id) : array(),
+		);
+		$this->load->adminTemplate('admin/chat', $data);
+	}
+
+	/** AJAX: refreshed conversation list + new messages for the open conversation. */
+	public function chat_poll($conversation_id = 0)
+	{
+		$this->_require_chat();
+		$out = array('ok' => TRUE, 'messages' => array());
+
+		if ($conversation_id && ($current = $this->chat_model->get($conversation_id)))
+		{
+			$out['messages'] = $this->chat_model->messages($current->id, (int) $this->input->get('after'));
+			if ($out['messages']) $this->chat_model->update($current->id, array('admin_unread' => 0));
+			$out['visitor'] = array('name' => $current->visitor_name, 'email' => $current->visitor_email);
+		}
+		$filter = $this->_chat_filter();
+		$out['list'] = $this->load->view('admin/chat_list', array(
+			'conversations' => $this->chat_model->inbox($filter),
+			'current_id'    => (int) $conversation_id,
+			'filter'        => $filter,
+		), TRUE);
+		$out['counts'] = $this->chat_model->inbox_counts();
+		$this->_json($out);
+	}
+
+	public function chat_reply($conversation_id)
+	{
+		$this->_require_post();
+		$this->_require_chat();
+		$current = $this->chat_model->get($conversation_id);
+		if ( ! $current) show_404();
+
+		$body = trim(str_replace(array("\r\n", "\r"), "\n", (string) $this->input->post('body')));
+		if ($body !== '')
+		{
+			$this->chat_model->add_message($current, 'admin', mb_substr($body, 0, 2000));
+			// a person is now handling it: the bot stays quiet for a while
+			$this->chat_model->update($current->id, array('mode' => 'human', 'needs_human' => 0, 'status' => 'open', 'admin_unread' => 0));
+		}
+
+		if ($this->input->is_ajax_request())
+		{
+			$this->_json(array('ok' => $body !== '', 'messages' => $this->chat_model->messages($current->id, (int) $this->input->post('after'))));
+			return;
+		}
+		redirect('admin/chat/'.$current->id);
+	}
+
+	public function chat_action($conversation_id)
+	{
+		$this->_require_post();
+		$this->_require_chat();
+		$current = $this->chat_model->get($conversation_id);
+		if ( ! $current) show_404();
+
+		switch ($this->input->post('action'))
+		{
+			case 'close':
+				$this->chat_model->update($current->id, array('status' => 'closed', 'needs_human' => 0, 'mode' => 'bot', 'admin_unread' => 0));
+				$this->_flash('success', 'Conversation closed.');
+				break;
+			case 'reopen':
+				$this->chat_model->update($current->id, array('status' => 'open'));
+				break;
+			case 'bot':
+				$this->chat_model->update($current->id, array('mode' => 'bot', 'needs_human' => 0));
+				$this->_flash('success', 'The chatbot will answer this visitor again.');
+				break;
+			case 'delete':
+				$this->chat_model->delete($current->id);
+				$this->_flash('success', 'Conversation deleted.');
+				redirect('admin/chat');
+				break;
+		}
+		redirect('admin/chat/'.$current->id);
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Chatbot settings + FAQ answers
+	 * ------------------------------------------------------------------ */
+
+	public function chatbot()
+	{
+		$this->_require_chat();
+
+		if ($this->input->method() === 'post')
+		{
+			$this->form_validation->set_rules('bot_name', 'Bot name', 'trim|required|max_length[60]');
+			$this->form_validation->set_rules('subtitle', 'Subtitle', 'trim|max_length[100]');
+			$this->form_validation->set_rules('welcome_message', 'Welcome message', 'trim|required|max_length[1000]');
+			$this->form_validation->set_rules('fallback_message', 'Fallback message', 'trim|required|max_length[1000]');
+			$this->form_validation->set_rules('handoff_message', 'Hand-off message', 'trim|required|max_length[1000]');
+			$this->form_validation->set_rules('quick_replies', 'Quick replies', 'trim|max_length[1000]');
+			$this->form_validation->set_rules('primary_color', 'Main colour', array('trim', 'required', 'regex_match[/^#[0-9a-fA-F]{6}$/]'));
+			$this->form_validation->set_rules('text_color', 'Text colour', array('trim', 'required', 'regex_match[/^#[0-9a-fA-F]{6}$/]'));
+			$this->form_validation->set_rules('position', 'Position', 'required|in_list[left,right]');
+			$this->form_validation->set_rules('human_timeout', 'Hand-back time', 'required|is_natural_no_zero|less_than_equal_to[1440]');
+
+			if ($this->form_validation->run())
+			{
+				$values = array();
+				foreach (array('bot_name', 'subtitle', 'welcome_message', 'fallback_message', 'handoff_message', 'quick_replies', 'primary_color', 'text_color', 'position', 'human_timeout') as $field)
+				{
+					$values[$field] = (string) $this->input->post($field);
+				}
+				foreach (array('enabled', 'product_search', 'order_lookup', 'ask_contact') as $flag)
+				{
+					$values[$flag] = $this->input->post($flag) ? '1' : '0';
+				}
+				$this->chat_model->save_settings($values);
+				$this->_flash('success', 'Chatbot settings saved.');
+				redirect('admin/chatbot');
+			}
+		}
+
+		$edit = NULL;
+		if ($this->input->get('faq'))
+		{
+			$edit = $this->db->where('id', (int) $this->input->get('faq'))->get('chat_faqs')->row();
+		}
+
+		$data = array(
+			'title'    => 'Chatbot',
+			'nav'      => 'chatbot',
+			'settings' => $this->chat_model->settings(),
+			'faqs'     => $this->db->order_by('sort_order', 'asc')->order_by('id', 'asc')->get('chat_faqs')->result(),
+			'edit'     => $edit,
+		);
+		$this->load->adminTemplate('admin/chatbot', $data);
+	}
+
+	public function chatbot_faq($faq_id = NULL)
+	{
+		$this->_require_post();
+		$this->_require_chat();
+
+		$faq = NULL;
+		if ($faq_id !== NULL)
+		{
+			$faq = $this->db->where('id', (int) $faq_id)->get('chat_faqs')->row();
+			if ( ! $faq) show_404();
+		}
+
+		$question = trim((string) $this->input->post('question'));
+		$answer   = trim(str_replace(array("\r\n", "\r"), "\n", (string) $this->input->post('answer')));
+		$keywords = implode(', ', array_filter(array_map('trim', explode(',', str_replace("\n", ',', (string) $this->input->post('keywords')))), 'strlen'));
+
+		if ($question === '' || $answer === '' || mb_strlen($question) > 255 || mb_strlen($answer) > 2000 || mb_strlen($keywords) > 500)
+		{
+			$this->_flash('danger', 'Please enter a question (max 255 characters) and an answer (max 2000 characters).');
+			redirect('admin/chatbot'.($faq ? '?faq='.$faq->id : '').'#faqs');
+		}
+
+		$row = array(
+			'question'   => $question,
+			'keywords'   => $keywords,
+			'answer'     => $answer,
+			'sort_order' => (int) $this->input->post('sort_order'),
+			'is_active'  => $this->input->post('is_active') ? 1 : 0,
+			'updated_at' => date('Y-m-d H:i:s'),
+		);
+		if ($faq)
+		{
+			$this->db->where('id', $faq->id)->update('chat_faqs', $row);
+			$this->_flash('success', 'Answer updated.');
+		}
+		else
+		{
+			$row['created_at'] = $row['updated_at'];
+			$this->db->insert('chat_faqs', $row);
+			$this->_flash('success', 'Answer added.');
+		}
+		redirect('admin/chatbot#faqs');
+	}
+
+	public function chatbot_faq_toggle($faq_id)
+	{
+		$this->_require_post();
+		$this->_require_chat();
+		$faq = $this->db->where('id', (int) $faq_id)->get('chat_faqs')->row();
+		if ( ! $faq) show_404();
+		$this->db->where('id', $faq->id)->update('chat_faqs', array('is_active' => $faq->is_active ? 0 : 1, 'updated_at' => date('Y-m-d H:i:s')));
+		redirect('admin/chatbot#faqs');
+	}
+
+	public function chatbot_faq_delete($faq_id)
+	{
+		$this->_require_post();
+		$this->_require_chat();
+		$this->db->where('id', (int) $faq_id)->delete('chat_faqs');
+		$this->_flash('success', 'Answer deleted.');
+		redirect('admin/chatbot#faqs');
+	}
+
+	/** AJAX: what would the bot reply? (nothing is saved) */
+	public function chatbot_test()
+	{
+		$this->_require_post();
+		$this->_require_chat();
+		$text = trim((string) $this->input->post('message'));
+		$this->_json(array('ok' => TRUE, 'replies' => $text === '' ? array() : $this->chat_model->bot_reply(mb_substr($text, 0, 1000), NULL)));
+	}
+
+	/* ------------------------------------------------------------------ *
 	 * Helpers
 	 * ------------------------------------------------------------------ */
+
+	private function _require_chat()
+	{
+		$this->load->model('chat_model');
+		if ( ! $this->chat_model->ready())
+		{
+			show_error('The chat tables are missing. Import <code>chatbot.sql</code> into the database first.', 500, 'Chatbot not installed');
+		}
+	}
+
+	private function _chat_filter()
+	{
+		$filter = $this->input->get('filter');
+		return in_array($filter, array('waiting', 'open', 'closed', 'all'), TRUE) ? $filter : 'open';
+	}
+
+	private function _json($data)
+	{
+		$this->output->set_content_type('application/json')->set_header('Cache-Control: no-store')->set_output(json_encode($data));
+	}
 
 	private function _require_post()
 	{

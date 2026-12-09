@@ -7,7 +7,15 @@ $menu  = array(
 	'products'  => array('admin/upload_products', 'fa-mobile',     'Products'),
 	'brands'    => array('admin/upload_brands',   'fa-tags',       'Brands'),
 	'images'    => array('admin/multi_images',    'fa-picture-o',  'Product images'),
+	'chat'      => array('admin/chat',            'fa-comments',   'Live chat'),
+	'chatbot'   => array('admin/chatbot',         'fa-magic',      'Chatbot'),
 );
+// conversations waiting for a reply (badge on "Live chat")
+$chat_waiting = 0;
+if ($this->db->table_exists('chat_conversations'))
+{
+	$chat_waiting = $this->db->where('status', 'open')->group_start()->where('needs_human', 1)->or_where('admin_unread >', 0)->group_end()->count_all_results('chat_conversations');
+}
 $messages = (array) $this->session->flashdata('admin_messages');
 ?><!DOCTYPE html>
 <html lang="en">
@@ -18,7 +26,7 @@ $messages = (array) $this->session->flashdata('admin_messages');
 	<link rel="shortcut icon" href="<?= asset_url() ?>images/it_logo.png">
 	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/bootstrap.min.css">
 	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/font-awesome.css">
-	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/admin.css?v=2">
+	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/admin.css?v=3">
 	<script src="<?= admin_asset_url() ?>js/jquery-2.1.4.min.js"></script>
 </head>
 <body class="adm">
@@ -32,6 +40,7 @@ $messages = (array) $this->session->flashdata('admin_messages');
 		<?php foreach ($menu as $key => $item): ?>
 			<a href="<?= site_url($item[0]) ?>" class="<?= $nav === $key ? 'active' : '' ?>">
 				<i class="fa <?= $item[1] ?> fa-fw"></i> <?= $item[2] ?>
+				<?php if ($key === 'chat' && $chat_waiting): ?><span class="nav-badge"><?= (int) $chat_waiting ?></span><?php endif; ?>
 			</a>
 		<?php endforeach; ?>
 	</nav>

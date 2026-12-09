@@ -90,5 +90,31 @@ $nav_brands = isset($brands) ? $brands : array();
 	</div>
 </footer>
 <script src="<?= asset_url() ?>js/store.js?v=2"></script>
+<?php
+// store chatbot (settings in Admin > Chatbot)
+$CI =& get_instance();
+$CI->load->model('chat_model');
+$chat_model = $CI->chat_model;
+$chat = $chat_model->settings();
+if ($chat['enabled'] === '1'):
+	$chat_config = array(
+		'base'         => base_url(),
+		'send'         => site_url('chat/send'),
+		'poll'         => site_url('chat/poll'),
+		'contact'      => site_url('chat/contact'),
+		'botName'      => $chat['bot_name'],
+		'subtitle'     => $chat['subtitle'],
+		'welcome'      => $chat['welcome_message'],
+		'quickReplies' => $chat_model->quick_replies(),
+		'color'        => $chat['primary_color'],
+		'textColor'    => $chat['text_color'],
+		'position'     => $chat['position'],
+		'avatar'       => asset_url().'images/it_logo.png',
+	);
+?>
+<link rel="stylesheet" href="<?= asset_url() ?>css/chat-widget.css?v=1">
+<script>window.STORE_CHAT = <?= json_encode($chat_config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+<script src="<?= asset_url() ?>js/chat-widget.js?v=1"></script>
+<?php endif; ?>
 </body>
 </html>
