@@ -79,10 +79,10 @@ $nav_brands = isset($brands) ? $brands : array();
 			<div class="pull-left flip copyright">&copy; <?= date('Y') ?> <a href="<?= base_url() ?>"><?= e($shop_name) ?></a> - All Rights Reserved</div>
 			<div class="pull-right flip payment">
 				<div class="footer-payment-logo">
-					<ul class="cash-card card-inline">
-						<?php for ($i = 1; $i <= 5; $i++): ?>
-							<li class="card-item"><img src="<?= asset_url() ?>images/footer/payment-icon/<?= $i ?>.png" alt="" width="52"></li>
-						<?php endfor; ?>
+					<ul class="payment-methods">
+						<li><i class="fa fa-money"></i> Cash on Delivery</li>
+						<li><i class="fa fa-university"></i> Bank Transfer</li>
+						<li><i class="fa fa-file-text-o"></i> Cheque</li>
 					</ul>
 				</div>
 			</div>

@@ -39,7 +39,7 @@ $messages    = (array) $this->session->flashdata('store_messages');
       <link rel="stylesheet" type="text/css" href="<?= asset_url() ?>css/owl-carousel.css" media="all" />
       <link rel="stylesheet" type="text/css" href="<?= asset_url() ?>css/style.css" media="all" />
       <link rel="stylesheet" type="text/css" href="<?= asset_url() ?>css/colors/yellow.css" media="all" />
-      <link rel="stylesheet" type="text/css" href="<?= asset_url() ?>css/store-custom.css?v=4" media="all" />
+      <link rel="stylesheet" type="text/css" href="<?= asset_url() ?>css/store-custom.css?v=9" media="all" />
       <link href="https://fonts.googleapis.com/css?family=Open+Sans:400,300,600,700,700italic,800,800italic,600italic,400italic,300italic" rel="stylesheet" type="text/css">
       <link rel="shortcut icon" href="<?= asset_url() ?>images/it_logo.png">
       <style type="text/css">.header-v1 + .navbar-primary { background: aliceblue; }</style>

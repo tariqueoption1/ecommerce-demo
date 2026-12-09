@@ -1,5 +1,8 @@
 /* ---------- Store polish (loaded after the theme) ---------- */
 
+/* the theme's full-bleed sections use 100vw, which includes the scrollbar width -> stop the sideways scroll */
+#page.site, .hfeed.site, #content.site-content { overflow-x: clip; }
+
 /* header */
 .header-logo img { width: auto !important; height: 70px !important; max-width: 200px; object-fit: contain; }
 .site-header { padding-top: 18px; padding-bottom: 18px; }
@@ -74,16 +77,41 @@
 .spec-table th, .spec-table td { padding: 8px 12px; border-bottom: 1px solid #eee; text-align: left; vertical-align: top; }
 .spec-table th { width: 40%; color: #555; font-weight: 600; background: #fafafa; }
 .spec-table tr.spec-group th { background: #f3f4f6; color: #111; text-transform: uppercase; font-size: 12px; letter-spacing: .04em; }
+.spec-table tr.spec-note td { color: #6b7280; font-size: 13px; font-style: italic; background: #fff; }
 .product-description { line-height: 1.7; color: #444; }
 .color-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .color-swatches span { border: 1px solid #ddd; border-radius: 999px; padding: 3px 12px; font-size: 13px; }
 
 /* quantity stepper */
-.qty-stepper { display: inline-flex; align-items: center; border: 1px solid #ddd; border-radius: 999px; overflow: hidden; }
-.qty-stepper button { border: 0; background: #f5f5f5; width: 34px; height: 36px; font-size: 16px; cursor: pointer; }
-.qty-stepper button:hover { background: #eaeaea; }
-.qty-stepper input.qty { width: 50px; height: 36px; border: 0; text-align: center; -moz-appearance: textfield; }
+/* (the theme styles every <button> with large padding/radius, so reset hard here) */
+.qty-stepper { display: inline-flex; align-items: stretch; height: 42px; width: 132px; border: 1px solid #ddd; border-radius: 999px; overflow: hidden; background: #fff; vertical-align: middle; }
+.qty-stepper .qty-step,
+.qty-stepper button.qty-step { flex: 0 0 42px; width: 42px; height: 100%; min-width: 0; margin: 0; padding: 0 !important; border: 0; border-radius: 0 !important;
+	background: #f5f5f5; color: #333; font-size: 20px; font-weight: 400; line-height: 1 !important;
+	display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: none; transition: background .15s; }
+.qty-stepper .qty-step:hover { background: #fed700; color: #111; }
+.qty-stepper .qty-step:focus { outline: none; }
+.qty-stepper .qty-step:focus-visible { outline: 2px solid #333; outline-offset: -2px; }
+.qty-stepper input.qty { flex: 1 1 auto; width: 48px !important; min-width: 0; height: 100% !important; margin: 0 !important; padding: 0 !important;
+	border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent; text-align: center; font-size: 15px; font-weight: 600; color: #333; -moz-appearance: textfield; }
 .qty-stepper input.qty::-webkit-outer-spin-button, .qty-stepper input.qty::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* on the product page the stepper spans the full purchase box */
+.product-actions .qty-stepper { display: flex; width: 100%; margin-bottom: 14px !important; }
+
+/* product page: price block */
+.extended .single-product-wrapper > .product-actions-wrapper .product-actions .price { margin-bottom: 4px; }
+.price-was { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.price-was-mrp { color: #848484; font-size: 14px; }
+.price-was-mrp s { color: #848484; }
+.price-was .save-badge { margin-left: 0; }
+
+/* product page on phones: tabs side by side, no huge gap before the tabs */
+@media (max-width: 767px) {
+	.single-product .single-product-wrapper { margin-bottom: 40px !important; }
+	.electro-tabs .ec-tabs { display: flex !important; justify-content: center; gap: 24px; }
+	.electro-tabs .ec-tabs li { display: block; width: auto !important; }
+	.spec-table th { width: 45%; }
+}
 
 /* cart / checkout / order */
 .shop_table .product-thumbnail img { width: 80px !important; height: 80px !important; object-fit: contain; }
@@ -123,6 +151,10 @@
 
 /* footer */
 .footer-logo img { width: auto !important; height: 90px !important; }
+.payment-methods { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.payment-methods li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid #e5e7eb; border-radius: 999px; background: #fff; color: #555; font-size: 12px; }
+.payment-methods li i { color: #333; }
+@media (max-width: 767px) { .copyright-bar .pull-left, .copyright-bar .pull-right { float: none !important; text-align: center; } .payment-methods { justify-content: center; margin-top: 10px; } }
 .cart-checkout-wrap { margin-top: 18px; }
 .cart-checkout-btn { display: block; width: 100%; background: #fed700 !important; color: #111 !important; font-weight: 700; padding: 14px 20px; border-radius: 25px; border: 0; }
 .cart-checkout-btn:hover { background: #f5cf00 !important; }

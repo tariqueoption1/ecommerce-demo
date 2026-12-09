@@ -70,9 +70,14 @@ $brand_label = $p->brand_name ?: $p->brand;
 									<p class="price">
 										<span class="electro-price">
 											<ins><span class="amount"><?= money($p->new_pdt_cost) ?></span></ins>
-											<?php if ($off): ?><del><span class="amount"><?= money($p->old_pdt_cost) ?></span></del><span class="save-badge">Save <?= $off ?>%</span><?php endif; ?>
 										</span>
 									</p>
+									<?php if ($off): ?>
+										<div class="price-was">
+											<span class="price-was-mrp">MRP <s><?= money($p->old_pdt_cost) ?></s></span>
+											<span class="save-badge">Save <?= $off ?>%</span>
+										</div>
+									<?php endif; ?>
 								</div>
 
 								<?php if ($stock > 0): ?>
@@ -122,8 +127,10 @@ $brand_label = $p->brand_name ?: $p->brand;
 									<h3>Technical Specifications</h3>
 									<table class="spec-table">
 										<?php foreach ($specs as $row): ?>
-											<?php if ($row[1] === ''): ?>
+											<?php if ($row[2] === 'heading'): ?>
 												<tr class="spec-group"><th colspan="2"><?= e($row[0]) ?></th></tr>
+											<?php elseif ($row[2] === 'note'): ?>
+												<tr class="spec-note"><td colspan="2"><?= e($row[0]) ?></td></tr>
 											<?php else: ?>
 												<tr><th><?= e($row[0]) ?></th><td><?= e($row[1]) ?></td></tr>
 											<?php endif; ?>

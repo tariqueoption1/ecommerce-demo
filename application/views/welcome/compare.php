@@ -41,8 +41,10 @@
 											<div class="spec-cell">
 												<table class="spec-table">
 													<?php foreach (array_slice(spec_rows($item->pdt_specification), 0, 30) as $row): ?>
-														<?php if ($row[1] === ''): ?>
+														<?php if ($row[2] === 'heading'): ?>
 															<tr class="spec-group"><th colspan="2"><?= e($row[0]) ?></th></tr>
+														<?php elseif ($row[2] === 'note'): ?>
+															<tr class="spec-note"><td colspan="2"><?= e($row[0]) ?></td></tr>
 														<?php else: ?>
 															<tr><th><?= e($row[0]) ?></th><td><?= e($row[1]) ?></td></tr>
 														<?php endif; ?>
