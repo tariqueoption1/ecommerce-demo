@@ -83,7 +83,7 @@ a { color: #2563eb; }
 .chat-inbox { display: grid; grid-template-columns: 340px 1fr; gap: 18px; height: calc(100vh - 60px - 48px - 40px); min-height: 480px; }
 .chat-inbox .adm-card { margin-bottom: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .chat-filters { display: flex; border-bottom: 1px solid var(--adm-border); flex-shrink: 0; }
-.chat-filters a { flex: 1; text-align: center; padding: 11px 4px; color: var(--adm-muted); font-size: 12px; font-weight: 600; text-decoration: none; border-bottom: 2px solid transparent; }
+.chat-filters a { flex: 1 1 auto; text-align: center; padding: 11px 6px; white-space: nowrap; color: var(--adm-muted); font-size: 12px; font-weight: 600; text-decoration: none; border-bottom: 2px solid transparent; }
 .chat-filters a.active { color: var(--adm-text); border-bottom-color: var(--adm-accent); }
 .chat-filters .count { display: inline-block; background: #f1f5f9; border-radius: 999px; padding: 0 6px; font-size: 11px; margin-left: 2px; }
 .chat-list { overflow-y: auto; flex: 1; }

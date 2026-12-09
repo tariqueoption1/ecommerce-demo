@@ -273,7 +273,8 @@
 	});
 	function autosize() {
 		input.style.height = 'auto';
-		input.style.height = Math.min(input.scrollHeight, 110) + 'px';
+		input.style.height = Math.min(input.scrollHeight + 2, 110) + 'px';
+		input.style.overflowY = input.scrollHeight > 110 ? 'auto' : 'hidden';
 	}
 	input.addEventListener('input', autosize);
 	document.addEventListener('visibilitychange', function () { if (!document.hidden && token) poll(); });

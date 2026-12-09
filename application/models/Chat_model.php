@@ -14,8 +14,10 @@ class Chat_model extends CI_Model {
 
 	private $greetings = array('hi', 'hii', 'hiii', 'hello', 'helo', 'hey', 'heya', 'hola', 'namaste', 'good', 'morning',
 		'afternoon', 'evening', 'there', 'sir', 'mam', 'madam', 'team', 'yo');
+	/** "thanks", "ok", "no thanks", "that's all" ... */
 	private $thanks = array('thanks', 'thank', 'you', 'thx', 'ty', 'ok', 'okay', 'great', 'cool', 'fine', 'nice', 'bye',
-		'goodbye', 'got', 'it', 'awesome', 'perfect', 'so', 'much', 'very', 'alright');
+		'goodbye', 'got', 'it', 'awesome', 'perfect', 'so', 'much', 'very', 'alright', 'no', 'nope', 'nothing', 'else',
+		'that', 'thats', 's', 'all', 'good', 'done', 'for', 'now', 'k', 'kk');
 	/** words ignored when matching FAQs / searching products */
 	private $stopwords = array('a', 'an', 'the', 'is', 'are', 'am', 'was', 'be', 'do', 'does', 'did', 'you', 'your', 'i', 'me',
 		'my', 'we', 'our', 'us', 'it', 'its', 'this', 'that', 'of', 'for', 'to', 'in', 'on', 'at', 'with', 'and', 'or', 'what',
@@ -269,7 +271,11 @@ class Chat_model extends CI_Model {
 		}
 		if ($tokens && ! array_diff($tokens, $this->thanks))
 		{
-			return array(array('body' => "You're welcome! Is there anything else I can help you with?", 'meta' => NULL));
+			return array(array('body' => 'Happy to help! If you need anything else, just type it here.', 'meta' => NULL));
+		}
+		if (preg_match("/\b(your name|who are you|who r u|are you (a )?(bot|robot|human|real)|what are you)\b/i", $text))
+		{
+			return array(array('body' => "I'm ".$s['bot_name'].", the store's virtual assistant. I can find products and prices, check an order's status or answer common questions. Type \"talk to a person\" any time to reach our team.", 'meta' => NULL));
 		}
 
 		// 4. FAQ answers and product search
@@ -411,6 +417,11 @@ class Chat_model extends CI_Model {
 	{
 		$s    = $this->settings();
 		$meta = array('handoff' => TRUE);
+		if ($conversation && $conversation->needs_human)
+		{
+			// already waiting for the team: don't repeat the full hand-off (or the contact form)
+			return array('body' => 'Our team has your messages and will reply here as soon as possible.', 'meta' => $meta);
+		}
 		if ($conversation)
 		{
 			$this->update($conversation->id, array('needs_human' => 1));

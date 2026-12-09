@@ -112,9 +112,9 @@ if ($chat['enabled'] === '1'):
 		'avatar'       => asset_url().'images/it_logo.png',
 	);
 ?>
-<link rel="stylesheet" href="<?= asset_url() ?>css/chat-widget.css?v=1">
+<link rel="stylesheet" href="<?= asset_url() ?>css/chat-widget.css?v=2">
 <script>window.STORE_CHAT = <?= json_encode($chat_config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
-<script src="<?= asset_url() ?>js/chat-widget.js?v=1"></script>
+<script src="<?= asset_url() ?>js/chat-widget.js?v=2"></script>
 <?php endif; ?>
 </body>
 </html>
