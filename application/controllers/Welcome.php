@@ -9,7 +9,19 @@ public function __construct()
            $this->load->library("pagination");
            $this->load->library('cart');
         }
-        
+
+	// Target of $route['404_override'] in config/routes.php
+	public function error()
+	{
+		$this->output->set_status_header(404);
+		$data['cartItems'] = $this->cart->contents();
+		if(isset($this->session->userdata['id'])){
+			$data['wishItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('wishlist')->result();
+			$data['compareItems'] = $this->db->where('user_id',$this->session->userdata['id'])->where('is_active',1)->get('compare')->result();
+		}
+		$this->load->template('welcome/error_404',$data);
+	}
+
 	public function index()
 	{
     // print_r($this->session->userdata);exit();
@@ -332,7 +344,7 @@ public function track_order($order_id=null)
                                if($this->db->insert('users',$data)){
                                 $userdata=array(
                                   'id'=>$this->db->insert_id(),
-                                  'email'=>$data['email'],
+                                  'email'=>$data['email_id'],
                                   'first_name'=>$data['first_name'],
                                   'last_name'=>$data['last_name'],
                                    'authenticate'=>TRUE);
@@ -359,7 +371,7 @@ public function track_order($order_id=null)
             if ($query) {
                 $userdata=array(
                                  'id'=>$query->id,
-                                 'email'=>$query->email,
+                                 'email'=>$query->email_id,
                                  'first_name'=>$query->first_name,
                                  'last_name'=>$query->last_name,
                                   'authenticate'=>TRUE);
