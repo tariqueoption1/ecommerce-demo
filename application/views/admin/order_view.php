@@ -64,7 +64,10 @@
 		</div>
 
 		<div class="adm-card">
-			<div class="adm-card-head"><h3>Customer</h3></div>
+			<div class="adm-card-head">
+				<h3>Customer</h3>
+				<a href="<?= site_url('admin/customer/'.$customer_key) ?>" class="btn btn-default btn-sm"><i class="fa fa-user"></i> View customer</a>
+			</div>
 			<div class="adm-card-body">
 				<?php if ($customer): ?>
 					<strong><?= e(trim($customer->first_name.' '.$customer->last_name)) ?></strong><br>

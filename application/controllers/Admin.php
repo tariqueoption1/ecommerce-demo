@@ -211,6 +211,9 @@ class Admin extends CI_Controller {
 			$revenue += to_price($o->amount_payable);
 		}
 
+		$this->load->model('customer_model');
+		$customers = $this->customer_model->all();
+
 		$data = array(
 			'title'          => 'Dashboard',
 			'nav'            => 'dashboard',
@@ -218,13 +221,15 @@ class Admin extends CI_Controller {
 				'products'  => $this->db->where('is_active', 1)->count_all_results('products'),
 				'brands'    => $this->db->where('is_active', 1)->count_all_results('brands'),
 				'orders'    => $this->db->count_all('orders'),
-				'customers' => $this->db->count_all('users'),
+				'customers'  => count($customers),
+				'registered' => $this->db->count_all('users'),
 				'revenue'   => $revenue,
 				'pending'   => $this->db->where('payment_status', 'pending')->count_all_results('orders'),
 			),
 			'recent_orders'  => $this->db->order_by('id', 'desc')->limit(6)->get('orders')->result(),
 			'low_stock'      => $this->db->where('is_active', 1)->where('pdt_stk <=', $low)->order_by('pdt_stk', 'asc')->limit(6)->get('products')->result(),
 			'low_stock_at'   => $low,
+			'recent_customers' => array_slice($customers, 0, 5),
 		);
 
 		$this->load->adminTemplate('admin/dashboard', $data);
@@ -553,16 +558,68 @@ class Admin extends CI_Controller {
 		}
 
 		$this->load->model('order_model');
+		$customer = $this->db->where('email', $order->email)->order_by('id', 'desc')->get('customers')->row();
+		$user     = $this->db->select('id')->where('LOWER(email_id)', strtolower(trim($order->email)))->get('users')->row();
 		$data = array(
 			'title'     => 'Order '.$order->order_id,
 			'nav'       => 'orders',
 			'order'     => $order,
 			'items'     => $this->order_model->items($order),
-			'customer'  => $this->db->where('email', $order->email)->order_by('id', 'desc')->get('customers')->row(),
+			'customer'  => $customer,
+			'customer_key' => $user ? 'u'.$user->id : ($customer ? 'g'.$customer->id : 'o'.$order->id),
 			'payment_statuses'  => $this->order_payment_statuses,
 			'shipment_statuses' => $this->order_shipment_statuses,
 		);
 		$this->load->adminTemplate('admin/order_view', $data);
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Customers
+	 * ------------------------------------------------------------------ */
+
+	public function customers()
+	{
+		$this->load->model('customer_model');
+		$customers = $this->customer_model->all();
+
+		$data = array(
+			'title'     => 'Customers',
+			'nav'       => 'customers',
+			'customers' => $customers,
+			'totals'    => array(
+				'all'        => count($customers),
+				'registered' => count(array_filter($customers, function ($c) { return $c->user !== NULL; })),
+				'guests'     => count(array_filter($customers, function ($c) { return $c->user === NULL; })),
+				'buyers'     => count(array_filter($customers, function ($c) { return $c->orders > 0; })),
+			),
+		);
+		$this->load->adminTemplate('admin/customers', $data);
+	}
+
+	public function customer($key = NULL)
+	{
+		$this->load->model('customer_model');
+		$customer = $this->customer_model->find($key);
+		if ( ! $customer) show_404();
+
+		$data = array(
+			'title'    => $customer->name,
+			'nav'      => 'customers',
+			'customer' => $customer,
+		);
+		$this->load->adminTemplate('admin/customer_view', $data);
+	}
+
+	public function customer_toggle($user_id)
+	{
+		$this->_require_post();
+		$user = $this->db->where('id', (int) $user_id)->get('users')->row();
+		if ( ! $user) show_404();
+
+		$this->load->model('customer_model');
+		$this->customer_model->set_active($user->id, ! $user->is_active);
+		$this->_flash('success', 'Account '.($user->is_active ? 'deactivated: the customer can no longer sign in.' : 'reactivated: the customer can sign in again.'));
+		redirect('admin/customer/u'.$user->id);
 	}
 
 	/* ------------------------------------------------------------------ *

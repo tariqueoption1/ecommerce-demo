@@ -23,10 +23,10 @@ $ship_pill = array('delivered' => 'pill-green', 'shipped' => 'pill-blue', 'proce
 		<div class="ic ic-rose"><i class="fa fa-tags"></i></div>
 		<div><div class="num"><?= (int) $stats['brands'] ?></div><div class="lbl">Active brands</div></div>
 	</a>
-	<div class="adm-stat">
+	<a class="adm-stat" href="<?= site_url('admin/customers') ?>">
 		<div class="ic ic-slate"><i class="fa fa-users"></i></div>
-		<div><div class="num"><?= (int) $stats['customers'] ?></div><div class="lbl">Registered users</div></div>
-	</div>
+		<div><div class="num"><?= (int) $stats['customers'] ?></div><div class="lbl">Customers <span class="text-muted-sm">(<?= (int) $stats['registered'] ?> registered)</span></div></div>
+	</a>
 </div>
 
 <div class="row">
@@ -51,6 +51,42 @@ $ship_pill = array('delivered' => 'pill-green', 'shipped' => 'pill-blue', 'proce
 							<td><span class="pill <?= isset($pay_pill[$o->payment_status]) ? $pay_pill[$o->payment_status] : 'pill-gray' ?>"><?= e($o->payment_status) ?></span> <span class="text-muted-sm"><?= e(strtoupper($o->payment_mode)) ?></span></td>
 							<td><span class="pill <?= isset($ship_pill[$ship]) ? $ship_pill[$ship] : 'pill-gray' ?>"><?= e($ship) ?></span></td>
 							<td class="text-muted-sm"><?= e(date('d M Y', strtotime($o->created_at))) ?></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+			<?php endif; ?>
+		</div>
+
+		<div class="adm-card">
+			<div class="adm-card-head">
+				<h3>Recent customers</h3>
+				<a href="<?= site_url('admin/customers') ?>" class="btn btn-default btn-sm">View all</a>
+			</div>
+			<?php if (empty($recent_customers)): ?>
+				<div class="empty"><i class="fa fa-users"></i>No customers yet.</div>
+			<?php else: ?>
+			<div class="table-responsive">
+				<table class="table table-hover">
+					<thead><tr><th>Customer</th><th>Phone</th><th>Type</th><th class="text-center">Orders</th><th class="text-right">Order value</th><th>Last active</th></tr></thead>
+					<tbody>
+					<?php foreach ($recent_customers as $c): ?>
+						<tr>
+							<td>
+								<div class="cust-cell">
+									<span class="chat-avatar"><?= e(strtoupper(mb_substr($c->name, 0, 1))) ?></span>
+									<div>
+										<a href="<?= site_url('admin/customer/'.$c->key) ?>"><strong><?= e($c->name) ?></strong></a>
+										<div class="text-muted-sm"><?= e($c->email) ?></div>
+									</div>
+								</div>
+							</td>
+							<td style="white-space:nowrap"><?= $c->phone !== '' ? e($c->phone) : '<span class="text-muted-sm">&ndash;</span>' ?></td>
+							<td><?= $c->user ? '<span class="pill pill-blue">Registered</span>' : '<span class="pill pill-gray">Guest</span>' ?></td>
+							<td class="text-center"><?= (int) $c->orders ?></td>
+							<td class="text-right"><?= money($c->spent) ?></td>
+							<td class="text-muted-sm" style="white-space:nowrap"><?= $c->last_seen_at ? e(date('d M Y', strtotime($c->last_seen_at))) : '&ndash;' ?></td>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>

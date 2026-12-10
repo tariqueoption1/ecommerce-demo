@@ -4,6 +4,7 @@ $title = isset($title) ? $title : 'Admin';
 $menu  = array(
 	'dashboard' => array('admin/dashboard',       'fa-tachometer', 'Dashboard'),
 	'orders'    => array('admin/orders',          'fa-shopping-bag', 'Orders'),
+	'customers' => array('admin/customers',       'fa-users',      'Customers'),
 	'products'  => array('admin/upload_products', 'fa-mobile',     'Products'),
 	'brands'    => array('admin/upload_brands',   'fa-tags',       'Brands'),
 	'images'    => array('admin/multi_images',    'fa-picture-o',  'Product images'),
@@ -26,7 +27,7 @@ $messages = (array) $this->session->flashdata('admin_messages');
 	<link rel="shortcut icon" href="<?= asset_url() ?>images/it_logo.png">
 	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/bootstrap.min.css">
 	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/font-awesome.css">
-	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/admin.css?v=4">
+	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/admin.css?v=5">
 	<script src="<?= admin_asset_url() ?>js/jquery-2.1.4.min.js"></script>
 </head>
 <body class="adm">

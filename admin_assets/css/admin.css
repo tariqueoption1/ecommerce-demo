@@ -42,6 +42,12 @@ a { color: #2563eb; }
 .profile-meta li span:first-child { color: var(--adm-muted); }
 .profile-meta li span:last-child { text-align: right; word-break: break-all; }
 @media (max-width: 600px) { .adm-user-name { display: none; } }
+
+/* customers */
+.cust-cell { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.cust-cell .chat-avatar { width: 32px; height: 32px; font-size: 13px; }
+.cust-address { margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9; font-size: 13px; line-height: 1.6; }
+.cust-address:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 .adm-menu-btn { display: none; border: 0; background: none; font-size: 20px; }
 .adm-content { padding: 24px; flex: 1; }
 .adm-footer { padding: 14px 24px; color: var(--adm-muted); font-size: 12px; }

@@ -27,7 +27,7 @@ $display  = $admin->name !== '' ? $admin->name : $admin->username;
 
 	<div class="col-lg-8">
 		<div class="adm-card">
-			<div class="adm-card-head"><h3><i class="fa fa-id-card-o"></i> Profile details</h3></div>
+			<div class="adm-card-head"><h3><i class="fa fa-pencil"></i> Profile details</h3></div>
 			<div class="adm-card-body">
 				<form method="post" enctype="multipart/form-data" action="<?= site_url('admin/profile') ?>">
 					<?= csrf_field() ?>
