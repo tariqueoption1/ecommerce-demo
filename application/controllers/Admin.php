@@ -27,6 +27,15 @@ class Admin extends CI_Controller {
 		{
 			redirect('admin/login');
 		}
+
+		if ($this->session->userdata('admin_logged_in') && $this->router->fetch_method() !== 'logout')
+		{
+			$admin = $this->_current_admin();
+			$this->load->vars(array(
+				'current_admin'        => $admin,
+				'current_admin_avatar' => $this->admin_model->avatar_url($admin),
+			));
+		}
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -44,14 +53,17 @@ class Admin extends CI_Controller {
 
 		if ($this->input->method() === 'post')
 		{
-			$username = trim((string) $this->input->post('username'));
-			$password = (string) $this->input->post('password');
+			$this->load->model('admin_model');
+			$admin = $this->admin_model->verify($this->input->post('username'), (string) $this->input->post('password'));
 
-			if (hash_equals((string) $this->config->item('admin_username'), $username)
-				&& password_verify($password, (string) $this->config->item('admin_password_hash')))
+			if ($admin)
 			{
 				$this->session->sess_regenerate(TRUE);
-				$this->session->set_userdata(array('admin_logged_in' => TRUE, 'admin_username' => $username));
+				$this->session->set_userdata(array(
+					'admin_logged_in' => TRUE,
+					'admin_id'        => (int) $admin->id,
+					'admin_username'  => $admin->username,
+				));
 				redirect('admin/dashboard');
 			}
 			$data['error'] = 'Invalid username or password.';
@@ -62,8 +74,122 @@ class Admin extends CI_Controller {
 
 	public function logout()
 	{
-		$this->session->unset_userdata(array('admin_logged_in', 'admin_username'));
+		$this->session->unset_userdata(array('admin_logged_in', 'admin_id', 'admin_username'));
 		redirect('admin/login');
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * My profile
+	 * ------------------------------------------------------------------ */
+
+	public function profile()
+	{
+		$admin = $this->_current_admin();
+
+		if ($this->input->method() === 'post')
+		{
+			if ($this->input->post('section') === 'password')
+			{
+				$this->_save_password($admin);
+			}
+			else
+			{
+				$this->_save_profile($admin);
+			}
+			$admin = $this->_current_admin();
+		}
+
+		$data = array(
+			'title'      => 'My profile',
+			'nav'        => 'profile',
+			'admin'      => $admin,
+			'avatar_url' => $this->admin_model->avatar_url($admin),
+			'section'    => $this->input->post('section'),
+		);
+		$this->load->adminTemplate('admin/profile', $data);
+	}
+
+	private function _save_profile($admin)
+	{
+		$this->form_validation->set_rules('name', 'Full name', 'trim|required|max_length[120]');
+		$this->form_validation->set_rules('username', 'Username', 'trim|required|min_length[3]|max_length[60]|alpha_dash');
+		$this->form_validation->set_rules('email', 'E-mail', 'trim|valid_email|max_length[190]');
+		$this->form_validation->set_rules('phone', 'Phone', 'trim|max_length[30]');
+		if ( ! $this->form_validation->run()) return;
+
+		$row = array(
+			'name'     => (string) $this->input->post('name'),
+			'username' => (string) $this->input->post('username'),
+			'email'    => strtolower((string) $this->input->post('email')),
+			'phone'    => (string) $this->input->post('phone'),
+		);
+		if ($this->admin_model->username_taken($row['username'], $admin->id))
+		{
+			$this->_flash_now('That username is already used by another admin.');
+			return;
+		}
+		if ($this->admin_model->email_taken($row['email'], $admin->id))
+		{
+			$this->_flash_now('That e-mail is already used by another admin.');
+			return;
+		}
+
+		if ($this->input->post('remove_avatar'))
+		{
+			$row['avatar'] = '';
+		}
+		$avatar = $this->_upload_image('avatar', Admin_model::AVATAR_DIR, FALSE);
+		if ($avatar === FALSE) return;
+		if ($avatar !== NULL) $row['avatar'] = $avatar;
+
+		// delete the previous picture file when it is replaced or removed
+		if (isset($row['avatar']) && $admin->avatar !== '' && $admin->avatar !== $row['avatar'])
+		{
+			$old = FCPATH.Admin_model::AVATAR_DIR.'/'.basename($admin->avatar);
+			if (is_file($old)) @unlink($old);
+		}
+
+		$this->admin_model->update($admin->id, $row);
+		$this->session->set_userdata('admin_username', $row['username']);
+		$this->_flash('success', 'Profile updated.');
+		redirect('admin/profile');
+	}
+
+	private function _save_password($admin)
+	{
+		$this->form_validation->set_rules('current_password', 'Current password', 'required');
+		$this->form_validation->set_rules('new_password', 'New password', 'required|min_length[8]|max_length[72]');
+		$this->form_validation->set_rules('confirm_password', 'Confirm new password', 'required|matches[new_password]');
+		if ( ! $this->form_validation->run()) return;
+
+		if ( ! password_verify((string) $this->input->post('current_password'), $admin->password_hash))
+		{
+			$this->_flash_now('Your current password is not correct.');
+			return;
+		}
+
+		$this->admin_model->set_password($admin->id, (string) $this->input->post('new_password'));
+		$this->session->sess_regenerate(TRUE);
+		$this->_flash('success', 'Password changed.');
+		redirect('admin/profile');
+	}
+
+	/** The logged-in admin row (also upgrades sessions created before the admins table existed). */
+	private function _current_admin()
+	{
+		$this->load->model('admin_model');
+		$admin = $this->admin_model->get($this->session->userdata('admin_id'));
+		if ( ! $admin)
+		{
+			$admin = $this->admin_model->find_by_login($this->session->userdata('admin_username'));
+			if ( ! $admin)
+			{
+				$this->logout();
+				return NULL;
+			}
+			$this->session->set_userdata('admin_id', (int) $admin->id);
+		}
+		return $admin;
 	}
 
 	/* ------------------------------------------------------------------ *

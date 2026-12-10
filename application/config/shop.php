@@ -17,9 +17,10 @@ $config['low_stock_at']  = 5;     // admin dashboard "low stock" threshold
 |--------------------------------------------------------------------------
 | Admin login
 |--------------------------------------------------------------------------
-| Store only a password HASH here. To change the password run:
-|   docker exec docker_web php -r "echo password_hash('NEW-PASSWORD', PASSWORD_DEFAULT);"
-| and paste the output into admin_password_hash.
+| These values are only used ONCE: the first time the admin panel runs it
+| creates the `admins` table and copies this username / hash into it.
+| After that, change the name, username, e-mail, picture and password from
+| Admin > My profile (admin/profile); editing these lines has no effect.
 */
 $config['admin_username']      = 'admin';
 $config['admin_password_hash'] = '$2y$12$rn39MefCkmwYYcOc8/8iZe.317EiAAws7R0Zrb6QH1PkKporpZe9W';

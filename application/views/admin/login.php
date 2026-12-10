@@ -22,7 +22,7 @@
 		<?php endif; ?>
 
 		<div class="form-group">
-			<label for="username">Username</label>
+			<label for="username">Username or e-mail</label>
 			<input type="text" class="form-control input-lg" id="username" name="username" value="<?= e($this->input->post('username')) ?>" required autofocus autocomplete="username">
 		</div>
 		<div class="form-group">

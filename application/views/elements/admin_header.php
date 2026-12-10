@@ -26,7 +26,7 @@ $messages = (array) $this->session->flashdata('admin_messages');
 	<link rel="shortcut icon" href="<?= asset_url() ?>images/it_logo.png">
 	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/bootstrap.min.css">
 	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/font-awesome.css">
-	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/admin.css?v=3">
+	<link rel="stylesheet" href="<?= admin_asset_url() ?>css/admin.css?v=4">
 	<script src="<?= admin_asset_url() ?>js/jquery-2.1.4.min.js"></script>
 </head>
 <body class="adm">
@@ -45,6 +45,7 @@ $messages = (array) $this->session->flashdata('admin_messages');
 		<?php endforeach; ?>
 	</nav>
 	<div class="adm-sidebar-foot">
+		<a href="<?= site_url('admin/profile') ?>" class="<?= $nav === 'profile' ? 'active' : '' ?>"><i class="fa fa-user fa-fw"></i> My profile</a>
 		<a href="<?= base_url() ?>" target="_blank"><i class="fa fa-external-link fa-fw"></i> View store</a>
 		<a href="<?= site_url('admin/logout') ?>"><i class="fa fa-sign-out fa-fw"></i> Log out</a>
 	</div>
@@ -54,7 +55,17 @@ $messages = (array) $this->session->flashdata('admin_messages');
 	<header class="adm-topbar">
 		<button type="button" class="adm-menu-btn" onclick="document.body.classList.toggle('adm-open')"><i class="fa fa-bars"></i></button>
 		<h1><?= e($title) ?></h1>
-		<div class="adm-user"><i class="fa fa-user-circle-o"></i> <?= e($this->session->userdata('admin_username')) ?></div>
+		<?php
+		$me_name = ! empty($current_admin) ? ($current_admin->name !== '' ? $current_admin->name : $current_admin->username) : $this->session->userdata('admin_username');
+		?>
+		<a class="adm-user" href="<?= site_url('admin/profile') ?>" title="My profile">
+			<?php if ( ! empty($current_admin_avatar)): ?>
+				<img class="adm-avatar" src="<?= e($current_admin_avatar) ?>" alt="">
+			<?php else: ?>
+				<span class="adm-avatar adm-avatar-initial"><?= e(strtoupper(mb_substr((string) $me_name, 0, 1))) ?></span>
+			<?php endif; ?>
+			<span class="adm-user-name"><?= e($me_name) ?></span>
+		</a>
 	</header>
 
 	<div class="adm-content">

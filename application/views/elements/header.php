@@ -29,7 +29,7 @@ $messages    = (array) $this->session->flashdata('store_messages');
       <script type="text/javascript" src="<?= asset_url() ?>js/wow.min.js"></script>
       <script type="text/javascript" src="<?= asset_url() ?>js/jquery.easing.min.js"></script>
       <script type="text/javascript" src="<?= asset_url() ?>js/jquery.waypoints.min.js"></script>
-      <script type="text/javascript" src="<?= asset_url() ?>js/electro.js"></script>
+      <script type="text/javascript" src="<?= asset_url() ?>js/electro.js?v=2"></script>
       <script type="text/javascript" src="<?= asset_url() ?>js/jquery.elevatezoom.min.js"></script>
 
       <link rel="stylesheet" type="text/css" href="<?= asset_url() ?>css/bootstrap.min.css" media="all" />
